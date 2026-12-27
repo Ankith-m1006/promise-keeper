@@ -1,0 +1,44 @@
+"""One wake of the agent: read the apps that are switched on, catch new promises, save them, remind."""
+import datetime as dt
+import importlib
+
+from . import box, config, ledger, remind
+from .extract import find_promises
+
+
+def scan(today=None):
+    today = today or dt.date.today()
+    cfg = config.load()
+    since = cfg.get("last_scan") or (today - dt.timedelta(days=cfg["lookback_days"])).isoformat()
+    items = ledger.load()
+    new, errors = [], {}
+    for name, on in cfg["sources"].items():
+        if not on:
+            continue  # app switched off: not even opened
+        try:
+            src = importlib.import_module(f"pk.sources.{name}")
+            for msg in sorted(src.messages(since), key=lambda m: m.get("date", "")):
+                ledger.close_kept(items, msg)
+                new += ledger.add(items, find_promises(msg))
+        except Exception as e:
+            errors[name] = str(e)[:200]
+    ledger.save(items)
+    if cfg.get("box") and (new or not cfg.get("last_scan")):
+        try:
+            box.sync(items, new)
+        except Exception as e:
+            errors["box"] = str(e)[:200]
+    cfg["last_scan"] = today.isoformat()
+    config.save(cfg)
+    return new, errors
+
+
+def morning(today=None):
+    today = today or dt.date.today()
+    items = ledger.load()
+    due, late = remind.today_list(items, today)
+    ledger.save(items)
+    lines = [remind.line(p, today) for p in due + late]
+    text = ("Today:\n- " + "\n- ".join(lines)) if lines else "No promises due today."
+    sent = remind.notify(text, config.load()) if lines else []
+    return text, sent

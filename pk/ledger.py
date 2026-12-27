@@ -1,0 +1,105 @@
+"""The promise ledger: one JSON file, mirrored to Box."""
+import datetime as dt
+import json
+import os
+import re
+
+HOME = os.environ.get("PK_HOME", os.path.expanduser("~/.promise-keeper"))
+STOP = {"what", "did", "i", "promise", "promised", "to", "the", "a", "an", "do", "does", "owe", "owes", "me", "my",
+        "say", "said", "would", "will", "is", "are", "was", "for", "of", "and", "who", "has", "have", "you", "about",
+        "anything", "any", "there", "open", "promises", "tell", "show", "list"}
+
+
+def path(name):
+    os.makedirs(HOME, exist_ok=True)
+    return os.path.join(HOME, name)
+
+
+def load():
+    try:
+        with open(path("promises.json")) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return []
+
+
+def save(items):
+    tmp = path("promises.json.tmp")
+    with open(tmp, "w") as f:
+        json.dump(items, f, indent=1, ensure_ascii=False)
+    os.replace(tmp, path("promises.json"))
+
+
+def add(items, new):
+    """Add new promises; skip ones already there (same id, or same person and same words)."""
+    have = {p["id"] for p in items}
+    key = {(p["person"].lower(), p["what"].lower()) for p in items}
+    added = []
+    for p in new:
+        k = (p["person"].lower(), p["what"].lower())
+        if p["id"] in have or k in key:
+            continue
+        items.append(p)
+        have.add(p["id"])
+        key.add(k)
+        added.append(p)
+    return added
+
+
+def set_status(items, pid, status):
+    for p in items:
+        if p["id"] == pid:
+            p["status"] = status
+            p["closed"] = dt.date.today().isoformat() if status != "open" else None
+            return p
+    return None
+
+
+def due_on(items, day):
+    return [p for p in items if p["status"] == "open" and p.get("due") == day.isoformat()]
+
+
+def late(items, day):
+    return [p for p in items if p["status"] == "open" and p.get("due") and p["due"] < day.isoformat()]
+
+
+def ask(items, question):
+    """'What did I promise Ravi?' / 'What does Ravi owe me?' / 'anything about the deck?'"""
+    q = question.lower()
+    words = [w for w in re.findall(r"[a-z0-9@.']+", q) if w not in STOP and len(w) > 1]
+    direction = "to_me" if re.search(r"\b(owe|owes|promised me|did .+ promise me|waiting on|waiting for)\b", q) else (
+        "mine" if re.search(r"\bdid i\b|\bi promised\b|\bi owe\b", q) else None)
+    hits = []
+    for p in items:
+        if direction and p["direction"] != direction:
+            continue
+        hay = f"{p['person']} {p['what']} {p.get('subject', '')}".lower()
+        score = sum(1 for w in words if w in hay)
+        if score or not words:
+            hits.append((score, p))
+    hits.sort(key=lambda sp: (-sp[0], sp[1]["status"] != "open", sp[1].get("due") or "9999"))
+    return [p for _, p in hits]
+
+
+KEPT = r"\b(here is|here's|here are|attached|as promised|i'?ve sent|i have sent|just sent|please find|done:|it's done|fixed in)\b"
+
+
+def _words(t):
+    return {w for w in re.findall(r"[a-z]{4,}", t.lower())} - STOP - {"send", "share", "with", "your", "this", "that",
+                                                                     "will", "from", "have", "back", "friday", "monday"}
+
+
+def close_kept(items, msg):
+    """A later message of mine to the same person that delivers the thing closes the promise as kept."""
+    if not msg.get("mine") or not re.search(KEPT, msg.get("text", "").lower()):
+        return []
+    from .extract import _name
+    to = _name(msg.get("to")).lower()
+    body = _words(msg.get("text", "") + " " + msg.get("subject", ""))
+    closed = []
+    for p in items:
+        if p["status"] == "open" and p["direction"] == "mine" and p["person"].lower() == to \
+                and p["sent"] <= str(msg.get("date", ""))[:10] and _words(p["what"]) & body:
+            p["status"], p["closed"], p["kept_link"] = "kept", str(msg.get("date", ""))[:10], msg.get("link", "")
+            closed.append(p)
+    return closed

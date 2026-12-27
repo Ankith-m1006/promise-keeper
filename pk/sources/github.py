@@ -1,0 +1,37 @@
+"""GitHub comments as a promise source: "I'll fix this by Friday" in an issue or PR.
+
+Mine: comments I wrote. To me: comments others wrote on issues I opened.
+Uses the GitHub connector (REST API paths, forwarded by the Sprites gateway).
+"""
+from .. import gateway
+
+
+def messages(since):
+    """since: YYYY-MM-DD. Returns message dicts for pk.extract."""
+    me = gateway.request("github", "GET", "/user").get("login", "")
+    out = []
+    seen = set()
+    for q, mine in ((f"commenter:{me} updated:>={since}", True), (f"author:{me} updated:>={since}", False)):
+        found = gateway.request("github", "GET", "/search/issues", query={"q": q, "per_page": 30})
+        for issue in found.get("items", []):
+            num, repo = issue.get("number"), issue.get("repository_url", "").split("/repos/")[-1]
+            path = f"/repos/{repo}/issues/{num}/comments"
+            for c in gateway.request("github", "GET", path, query={"since": since + "T00:00:00Z"}) or []:
+                if c.get("id") in seen:
+                    continue
+                author = (c.get("user") or {}).get("login", "")
+                if mine != (author == me):
+                    continue
+                seen.add(c.get("id"))
+                out.append({
+                    "id": f"gh{c.get('id')}",
+                    "source": "github",
+                    "from": author,
+                    "to": issue.get("user", {}).get("login", "") if mine else me,
+                    "date": c.get("created_at", "")[:10],
+                    "subject": f"{repo}#{num} {issue.get('title', '')}",
+                    "text": c.get("body", ""),
+                    "link": c.get("html_url", ""),
+                    "mine": mine,
+                })
+    return out

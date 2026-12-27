@@ -1,0 +1,76 @@
+"""Turn the time words in a promise into a due date.
+
+"by Friday", "tomorrow", "tonight", "end of the week", "next week", "in 3 days", "on 5 Jan", "by the 5th".
+Everything is relative to when the message was sent. Returns (date, words) or (None, None).
+"""
+import datetime as dt
+import re
+
+DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+NUM = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+       "couple of": 2, "few": 3}
+
+MONTH_RE = r"(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*"
+
+
+def _next_weekday(start, wd, allow_today=True):
+    d = (wd - start.weekday()) % 7
+    if d == 0 and not allow_today:
+        d = 7
+    return start + dt.timedelta(days=d)
+
+
+def _month_day(sent, month, day):
+    year = sent.year
+    try:
+        d = dt.date(year, month, day)
+    except ValueError:
+        return None
+    if d < sent - dt.timedelta(days=14):  # "5 Jan" said in late December means next year
+        d = dt.date(year + 1, month, day)
+    return d
+
+
+def parse_due(text, sent):
+    """text: the promise sentence. sent: datetime.date the message was sent."""
+    t = text.lower()
+
+    rules = [
+        (r"\b(today|tonight|this evening|this afternoon|end of (?:the )?day|eod|by close)\b", lambda m: sent),
+        (r"\btomorrow\b", lambda m: sent + dt.timedelta(days=1)),
+        (r"\bday after tomorrow\b", lambda m: sent + dt.timedelta(days=2)),
+        (r"\b(?:end of (?:the |this )?week|this week|eow)\b", lambda m: _next_weekday(sent, 4)),
+        (r"\bnext week\b", lambda m: _next_weekday(sent, 0, allow_today=False)),
+        (r"\b(?:this|the) weekend\b", lambda m: _next_weekday(sent, 5)),
+        (r"\bnext month\b", lambda m: (sent.replace(day=1) + dt.timedelta(days=32)).replace(day=1)),
+        (r"\bin (a|an|one|two|three|four|five|six|seven|couple of|few|\d+) days?\b",
+         lambda m: sent + dt.timedelta(days=NUM.get(m.group(1)) or int(m.group(1)))),
+        (r"\bin (a|an|one|two|three|couple of|few|\d+) weeks?\b",
+         lambda m: sent + dt.timedelta(weeks=NUM.get(m.group(1)) or int(m.group(1)))),
+        (r"\b(\d{1,2})(?:st|nd|rd|th)? (?:of )?" + MONTH_RE + r"\b",
+         lambda m: _month_day(sent, MONTHS.index(m.group(2)[:3]) + 1, int(m.group(1)))),
+        (r"\b" + MONTH_RE + r" (\d{1,2})(?:st|nd|rd|th)?\b",
+         lambda m: _month_day(sent, MONTHS.index(m.group(1)[:3]) + 1, int(m.group(2)))),
+        (r"\b(?:next )?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b",
+         lambda m: _next_weekday(sent, DAYS.index(m.group(1)), allow_today=False)),  # said on a Sunday, "Sunday" means next one
+        (r"\bby the (\d{1,2})(?:st|nd|rd|th)\b", lambda m: _by_the(sent, int(m.group(1)))),
+        (r"\b(soon|shortly|asap|in a bit|later)\b", lambda m: sent + dt.timedelta(days=2)),
+    ]
+    for pat, fn in rules:
+        m = re.search(pat, t)
+        if m:
+            d = fn(m)
+            if d:
+                return d, m.group(0)
+    return None, None
+
+
+def _by_the(sent, day):
+    try:
+        d = sent.replace(day=day)
+    except ValueError:
+        return None
+    if d < sent:
+        d = (sent.replace(day=1) + dt.timedelta(days=32)).replace(day=day)
+    return d

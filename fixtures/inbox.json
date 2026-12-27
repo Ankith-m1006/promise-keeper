@@ -1,0 +1,14 @@
+[
+ {"id": "s1", "source": "sample", "from": "Me <me@example.com>", "to": "Ravi Kumar <ravi@example.com>", "date": "2026-12-26", "subject": "Pitch deck",
+  "text": "Hi Ravi,\n\nGreat call today. I'll send you the pitch deck by Monday.\n\nCheers", "mine": true, "link": "https://mail.example/s1"},
+ {"id": "s2", "source": "sample", "from": "Priya Shah <priya@example.com>", "to": "Me <me@example.com>", "date": "2026-12-26", "subject": "Invoice #114",
+  "text": "Thanks for the reminder. We will pay invoice #114 by the 30th.\n\nOn Fri, Me wrote:\n> Hi Priya, invoice #114 is attached.", "mine": false, "link": "https://mail.example/s2"},
+ {"id": "s3", "source": "sample", "from": "Me <me@example.com>", "to": "Mum <mum@example.com>", "date": "2026-12-27", "subject": "Sunday",
+  "text": "Yes! I'll call you on Sunday evening. Let me know if Dad wants anything from Bengaluru.", "mine": true, "link": "https://mail.example/s3"},
+ {"id": "s4", "source": "sample", "from": "Me <me@example.com>", "to": "Ravi Kumar <ravi@example.com>", "date": "2026-12-28", "subject": "Re: Pitch deck",
+  "text": "Hi Ravi, as promised, here is the pitch deck. Talk soon.", "mine": true, "link": "https://mail.example/s4"},
+ {"id": "s5", "source": "sample", "from": "Landlord <owner@example.com>", "to": "Me <me@example.com>", "date": "2026-12-27", "subject": "Geyser",
+  "text": "Sorry about the geyser. I'll send the plumber tomorrow morning.", "mine": false, "link": "https://mail.example/s5"},
+ {"id": "s6", "source": "sample", "from": "Me <me@example.com>", "to": "Team <team@example.com>", "date": "2026-12-27", "subject": "Review",
+  "text": "Leave it with me, I'll review the PR tonight. See you all next week!", "mine": true, "link": "https://mail.example/s6"}
+]
