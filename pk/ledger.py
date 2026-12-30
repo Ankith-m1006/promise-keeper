@@ -120,3 +120,34 @@ def who(p):
     """The person, or "Ravi and 28 others" when the same promise went to many people."""
     n = len(p.get("also") or [])
     return p["person"] + (f" and {n} other{'s' if n != 1 else ''}" if n else "")
+
+
+def snooze_date(days_or_keyword, today=None):
+    """'tomorrow' -> the day after today; 'monday' -> the next Monday (a week on if today is Monday); 3 -> today + 3."""
+    today = today or dt.date.today()
+    k = str(days_or_keyword).strip().lower()
+    if k == "tomorrow":
+        return today + dt.timedelta(days=1)
+    if k in ("monday", "mon", "next monday"):
+        return today + dt.timedelta(days=7 - today.weekday())
+    try:
+        n = int(k)
+    except ValueError:
+        raise ValueError(f"snooze to 'tomorrow', 'monday' or a number of days, not {days_or_keyword!r}")
+    if n < 1:
+        raise ValueError("snooze by at least one day")
+    return today + dt.timedelta(days=n)
+
+
+def snooze(items, pid, days_or_keyword, today=None):
+    """Move a promise's due date. The old date is kept in snoozed_from, the first time words in first_due_words."""
+    new = snooze_date(days_or_keyword, today)
+    for p in items:
+        if p["id"] == pid:
+            if "first_due_words" not in p:
+                p["first_due_words"] = p.get("due_words")
+            p["snoozed_from"] = p.get("due")
+            p["due"] = new.isoformat()
+            p["due_words"] = f"snoozed to {new:%a} {new.day} {new:%b}"
+            return p
+    return None

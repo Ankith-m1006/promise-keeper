@@ -19,14 +19,19 @@ def draft(p, today):
                     f"Let me know if you need anything else.")
         return f"Hi {first(p['person'])},\n\nQuick update: I said I would {what}, and it's done.\n\nThanks for your patience."
     late_by = (today - dt.date.fromisoformat(p["due"])).days if p.get("due") else 0
-    when = f" {p['due_words']}" if p.get("due_words") else ""
+    when = f" {said_words(p)}" if said_words(p) else ""
     nudge = "Just checking in" if late_by <= 2 else "Gently following up"
     return (f"Hi {first(p['person'])},\n\n{nudge} on this: you mentioned you would {strip_due(p['what'], p)}{when}. "
             f"Any update?\n\nThanks!")
 
 
+def said_words(p):
+    """The time words as they were said. A snooze rewrites due_words but keeps the original in first_due_words."""
+    return p["first_due_words"] if "first_due_words" in p else p.get("due_words")
+
+
 def strip_due(what, p):
-    w = p.get("due_words")
+    w = said_words(p)
     if w and what.lower().endswith(w):
         what = what[: -len(w)].rstrip(" ,")
         for tail in (" by", " on", " before", " until"):
