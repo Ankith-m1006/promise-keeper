@@ -125,6 +125,7 @@ def card(p, today):
         d = remind.draft(p, today)
         actions += (f"<details class=draft><summary>{'Draft the message that keeps it' if mine else 'Draft a polite follow-up'}"
                     f"</summary><pre>{html.escape(d)}</pre></details>")
+    actions += cal_and_snooze(p)
     return (f"<article class=p>{who}<div class=what>{html.escape(p['what'])}</div>"
             f"<q>{html.escape(p['quote'])}</q><div class=meta>{state}<span class=tag>{html.escape(p['source'] or '')}</span>"
             f"<span>said {html.escape(p['sent'])}</span>{link}</div>{actions}</article>")
@@ -150,6 +151,21 @@ def status_line(cfg):
     if cfg.get("box"):
         bits.append("<span>Copies to: <b>Box connector</b></span>")
     return f"<p class=status>{''.join(bits)}</p>"
+
+
+def cal_and_snooze(p):
+    """'Add to calendar' on a card with a date; snooze buttons on an open card. Same form style as /set."""
+    pid = urllib.parse.quote(p["id"])
+    out = ""
+    if p["status"] == "open":
+        out += (f"<form class=inline method=post action='/snooze'><input type=hidden name=id value='{html.escape(p['id'])}'>"
+                f"<button name=to value=tomorrow>Snooze to tomorrow</button> "
+                f"<button name=to value=monday>Snooze to Monday</button></form> ")
+    if p.get("due"):
+        out += f"<a href='/ics?id={pid}' download='promise-{html.escape(p['id'])}.ics'>Add to calendar</a>"
+    return f"<div class=meta>{out}</div>" if out else ""
+
+
 
 
 def page(query=""):
@@ -224,6 +240,8 @@ class H(BaseHTTPRequestHandler):
         if not self._ok():
             return
         u = urllib.parse.urlparse(self.path)
+        if u.path == "/ics":
+            return self._ics(urllib.parse.parse_qs(u.query).get("id", [""])[0])
         if u.path != "/":
             return self._send("Not found", 404)
         q = urllib.parse.parse_qs(u.query).get("q", [""])[0]
@@ -239,6 +257,13 @@ class H(BaseHTTPRequestHandler):
             items = ledger.load()
             ledger.set_status(items, form.get("id", [""])[0], form.get("status", ["open"])[0])
             ledger.save(items)
+        elif u == "/snooze":
+            items = ledger.load()
+            try:
+                ledger.snooze(items, form.get("id", [""])[0], form.get("to", ["tomorrow"])[0])
+            except ValueError:
+                return self._send("Snooze to tomorrow or monday", 400)
+            ledger.save(items)
         elif u == "/apps":
             cfg = config.load()
             for k, (_, _, ok) in APPS.items():
@@ -248,6 +273,25 @@ class H(BaseHTTPRequestHandler):
         elif u == "/scan":
             agent.scan()
         self._send("", 303, {"Location": "/"})
+
+    def _ics(self, pid):
+        """GET /ics?id=<id>: one promise as a calendar file. GET /ics: every open promise with a date."""
+        from . import ical
+        items = ledger.load()
+        if pid:
+            p = next((x for x in items if x["id"] == pid and x.get("due")), None)
+            if not p:
+                return self._send("No promise with a date has that id", 404)
+            body, name = ical.one(p), f"promise-{pid}.ics"
+        else:
+            body, name = ical.feed(items), "promises.ics"
+        data = body.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/calendar; charset=utf-8")
+        self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def log_message(self, *a):
         pass

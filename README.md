@@ -20,6 +20,8 @@ It reads GitHub through the **Sprites GitHub connector**, so no token ever sits 
 | `pk/ledger.py` | The ledger on the Sprite. The same words said to many people are kept as one promise listing everyone. |
 | `pk/github_kept.py` | During `scan`, checks each open GitHub promise you made (at most once every 6 hours): a merged PR of yours that says "fixes #N", "closes #N" or links the issue, or the issue closed by you as completed, marks it kept with that link. If in doubt, it stays open. |
 | `pk/box.py` | Optional: copies the ledger to a `Promise Keeper` folder in your Box, with one note per promise holding the exact words as proof. |
+| `pk/ical.py` | Add to calendar: a `.ics` file per promise with a date (all-day on the due day, the exact words and link in the notes, an alarm at 09:00), plus one feed of every open promise. |
+| Snooze (`pk/ledger.py`) | Moves a due date to tomorrow or next Monday. The old date is kept, and the page says "snoozed to Mon 4 Jan". |
 | `pk/web.py` | The page on the Sprite's URL: due today, late, both directions, kept, ask, and the app switches. |
 
 Every call to an app goes through the **Sprites connector gateway** (`http://sprite.internal/v1/gateway/...`). The keys never sit on the Sprite.
@@ -31,6 +33,8 @@ python3 -m pk on github      # switch an app on (gmail, github, sample)
 python3 -m pk scan           # read new messages, catch promises
 python3 -m pk morning        # today's list: due + late, with drafts
 python3 -m pk ask "what does Priya owe me?"
+python3 -m pk ics [id]       # calendar file for one promise, or all open ones (page: /ics?id=<id>, /ics)
+python3 -m pk snooze <id> tomorrow   # or monday
 python3 -m pk serve 8080     # the page
 python3 -m pk notify-test    # send one test reminder to each notify channel
 ```

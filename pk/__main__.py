@@ -1,4 +1,5 @@
-"""python3 -m pk scan | morning | notify-test | serve [port] | ask "what did I promise Ravi?" | on <app> | off <app>"""
+"""python3 -m pk scan | morning | notify-test | serve [port] | ask "what did I promise Ravi?" | on <app> | off <app>
+              | ics [id] | snooze <id> tomorrow|monday"""
 import sys
 
 from . import agent, config, ledger, remind
@@ -26,6 +27,32 @@ def main(argv):
         cfg["sources"][argv[2]] = cmd == "on"
         config.save(cfg)
         print(argv[2], cmd)
+    elif cmd == "ics":
+        from . import ical
+        items = ledger.load()
+        if len(argv) > 2:
+            p = next((x for x in items if x["id"] == argv[2]), None)
+            if not p or not p.get("due"):
+                print("No promise with a date has id", argv[2])
+                return 1
+            sys.stdout.write(ical.one(p))
+        else:
+            sys.stdout.write(ical.feed(items))
+    elif cmd == "snooze":
+        if len(argv) < 4:
+            print("usage: python3 -m pk snooze <id> tomorrow|monday")
+            return 1
+        items = ledger.load()
+        try:
+            p = ledger.snooze(items, argv[2], argv[3])
+        except ValueError as e:
+            print(e)
+            return 1
+        if not p:
+            print("No promise has id", argv[2])
+            return 1
+        ledger.save(items)
+        print(f"{p['what']}: {p['due_words']} (was {p['snoozed_from'] or 'no date'})")
     elif cmd == "serve":
         from . import web
         web.serve(int(argv[2]) if len(argv) > 2 else 8080)
@@ -34,4 +61,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    main(sys.argv)
+    sys.exit(main(sys.argv))
