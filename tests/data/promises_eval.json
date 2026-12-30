@@ -1,0 +1,563 @@
+{
+ "sent": "2026-12-28",
+ "note": "Short GitHub-style comments. promise=true means the comment holds a commitment by its author. what = words expected inside the promise's what; due_words/due = expected time words and date (null due = no date or a vague one).",
+ "items": [
+  {
+   "text": "We'll open bounties soon.",
+   "promise": true,
+   "what": "open bounties soon",
+   "due_words": "soon",
+   "due": null
+  },
+  {
+   "text": "Thanks, I'll take a look",
+   "promise": true,
+   "what": "take a look",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "I'll update the PR",
+   "promise": true,
+   "what": "update the PR",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "Will fix by Friday",
+   "promise": true,
+   "what": "fix by Friday",
+   "due_words": "friday",
+   "due": "2027-01-01"
+  },
+  {
+   "text": "I can work on this",
+   "promise": true,
+   "what": "work on this",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "Let me check and get back to you",
+   "promise": true,
+   "what": "check and get back to you",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "Good catch! I'll push a fix by EOD.",
+   "promise": true,
+   "what": "push a fix by EOD",
+   "due_words": "eod",
+   "due": "2026-12-28"
+  },
+  {
+   "text": "I'll review this over the weekend.",
+   "promise": true,
+   "what": "review this over the weekend",
+   "due_words": "the weekend",
+   "due": "2027-01-02"
+  },
+  {
+   "text": "I'll cut the release this weekend.",
+   "promise": true,
+   "what": "cut the release this weekend",
+   "due_words": "this weekend",
+   "due": "2027-01-02"
+  },
+  {
+   "text": "We'll ship the migration guide before 5 Jan.",
+   "promise": true,
+   "what": "ship the migration guide before 5 Jan",
+   "due_words": "5 jan",
+   "due": "2027-01-05"
+  },
+  {
+   "text": "I'll pick this up next sprint.",
+   "promise": true,
+   "what": "pick this up next sprint",
+   "due_words": "next sprint",
+   "due": null
+  },
+  {
+   "text": "We'll look into it after the holidays.",
+   "promise": true,
+   "what": "look into it after the holidays",
+   "due_words": "after the holidays",
+   "due": null
+  },
+  {
+   "text": "I'll add tests for the edge case tomorrow.",
+   "promise": true,
+   "what": "add tests for the edge case tomorrow",
+   "due_words": "tomorrow",
+   "due": "2026-12-29"
+  },
+  {
+   "text": "Sorry for the delay, I'll rebase on main tonight.",
+   "promise": true,
+   "what": "rebase on main tonight",
+   "due_words": "tonight",
+   "due": "2026-12-28"
+  },
+  {
+   "text": "I will write the docs for this in 2 days.",
+   "promise": true,
+   "what": "write the docs for this in 2 days",
+   "due_words": "in 2 days",
+   "due": "2026-12-30"
+  },
+  {
+   "text": "I'm going to refactor the parser next week.",
+   "promise": true,
+   "what": "refactor the parser next week",
+   "due_words": "next week",
+   "due": "2027-01-04"
+  },
+  {
+   "text": "Thanks for the report 🙏 I'll investigate and post an update here.",
+   "promise": true,
+   "what": "investigate and post an update here",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "We will backport this to 1.x.",
+   "promise": true,
+   "what": "backport this to 1.x",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "Nice idea. I'll open an issue to track it.",
+   "promise": true,
+   "what": "open an issue to track it",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "I'll fix the lint errors and push again 🚀",
+   "promise": true,
+   "what": "fix the lint errors and push again",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "Let me take a look at the failing CI.",
+   "promise": true,
+   "what": "take a look at the failing CI",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "On it, I'll have a patch up by Wednesday.",
+   "promise": true,
+   "what": "have a patch up by Wednesday",
+   "due_words": "wednesday",
+   "due": "2026-12-30"
+  },
+  {
+   "text": "Will do, I'll merge after CI passes.",
+   "promise": true,
+   "what": "merge after CI passes",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "I'll send a PR for this by 3 Jan.",
+   "promise": true,
+   "what": "send a PR for this by 3 Jan",
+   "due_words": "3 jan",
+   "due": "2027-01-03"
+  },
+  {
+   "text": "The crash comes from the null check in parser.py. I tried a few things locally. I'll send a fix tomorrow. Thanks for the detailed logs!",
+   "promise": true,
+   "what": "send a fix tomorrow",
+   "due_words": "tomorrow",
+   "due": "2026-12-29"
+  },
+  {
+   "text": "See https://github.com/acme/widgets/issues/12 for context. I'll close this once that lands.",
+   "promise": true,
+   "what": "close this once that lands",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "> Can you add a flag for this?\n\nSure, I'll add a `--dry-run` flag.",
+   "promise": true,
+   "what": "add a `--dry-run` flag",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "```\nit will fail here\nI'll never get here\n```\nI'll fix this in the next commit.",
+   "promise": true,
+   "what": "fix this in the next commit",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "I can take this one.",
+   "promise": true,
+   "what": "take this one",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "We'll add Windows support in v2.",
+   "promise": true,
+   "what": "add Windows support in v2",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "I'll write up a design doc and share it this week.",
+   "promise": true,
+   "what": "write up a design doc and share it this week",
+   "due_words": "this week",
+   "due": "2027-01-01"
+  },
+  {
+   "text": "I'll get back to you asap.",
+   "promise": true,
+   "what": "get back to you asap",
+   "due_words": "asap",
+   "due": null
+  },
+  {
+   "text": "Leave it with me, I'll sort out the release notes.",
+   "promise": true,
+   "what": "sort out the release notes",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "I promise to keep the API stable until 2.0.",
+   "promise": true,
+   "what": "keep the API stable until 2.0",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "Yes, we will keep supporting Python 3.9.",
+   "promise": true,
+   "what": "keep supporting Python 3.9",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "I'll update the changelog shortly.",
+   "promise": true,
+   "what": "update the changelog shortly",
+   "due_words": "shortly",
+   "due": null
+  },
+  {
+   "text": "I'll ping the maintainers on Discord.",
+   "promise": true,
+   "what": "ping the maintainers on Discord",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "LGTM overall. I'll merge it tomorrow morning.",
+   "promise": true,
+   "what": "merge it tomorrow morning",
+   "due_words": "tomorrow",
+   "due": "2026-12-29"
+  },
+  {
+   "text": "I will follow up with a benchmark by end of the week.",
+   "promise": true,
+   "what": "follow up with a benchmark by end of the week",
+   "due_words": "end of the week",
+   "due": "2027-01-01"
+  },
+  {
+   "text": "Thanks @alice! I'll address the review comments tonight.",
+   "promise": true,
+   "what": "address the review comments tonight",
+   "due_words": "tonight",
+   "due": "2026-12-28"
+  },
+  {
+   "text": "Will look into this after the holidays.",
+   "promise": true,
+   "what": "look into this after the holidays",
+   "due_words": "after the holidays",
+   "due": null
+  },
+  {
+   "text": "I'll try to get to this next sprint.",
+   "promise": true,
+   "what": "try to get to this next sprint",
+   "due_words": "next sprint",
+   "due": null
+  },
+  {
+   "text": "Thanks! I’ll fix it today 🙏",
+   "promise": true,
+   "what": "fix it today",
+   "due_words": "today",
+   "due": "2026-12-28"
+  },
+  {
+   "text": "Repro confirmed on 3.12.\n\n```python\nimport widgets\nwidgets.run()  # will crash\n```\n\nWe'll get a fix out in the next patch release.",
+   "promise": true,
+   "what": "get a fix out in the next patch release",
+   "due_words": null,
+   "due": null
+  },
+  {
+   "text": "Assigned to you",
+   "promise": false,
+   "why": "status note"
+  },
+  {
+   "text": "Closing as duplicate of #42.",
+   "promise": false,
+   "why": "status note"
+  },
+  {
+   "text": "LGTM",
+   "promise": false,
+   "why": "approval"
+  },
+  {
+   "text": "> I'll do it tomorrow\n\nThanks for picking this up!",
+   "promise": false,
+   "why": "promise is in someone else's quoted text"
+  },
+  {
+   "text": "```python\n# this will retry, I'll leave it\nretry(fn)\n```",
+   "promise": false,
+   "why": "only inside a code block"
+  },
+  {
+   "text": "I will not be able to work on this, sorry.",
+   "promise": false,
+   "why": "negation"
+  },
+  {
+   "text": "I won't have time for this.",
+   "promise": false,
+   "why": "negation"
+  },
+  {
+   "text": "I think it will work.",
+   "promise": false,
+   "why": "opinion about it"
+  },
+  {
+   "text": "This will break existing configs.",
+   "promise": false,
+   "why": "third-person prediction"
+  },
+  {
+   "text": "It'll be released in v2.",
+   "promise": false,
+   "why": "third-person statement"
+  },
+  {
+   "text": "Will you open a PR for this?",
+   "promise": false,
+   "why": "question to someone else"
+  },
+  {
+   "text": "If I get time I'll look at it next week.",
+   "promise": false,
+   "why": "conditional"
+  },
+  {
+   "text": "If you send a repro, I'll take a look.",
+   "promise": false,
+   "why": "conditional"
+  },
+  {
+   "text": "This issue has been automatically marked as stale because it has not had recent activity. It will be closed if no further activity occurs.",
+   "promise": false,
+   "why": "bot",
+   "from": "stale[bot]",
+   "mine": false
+  },
+  {
+   "text": "I'll keep this PR up to date with main as long as you don't edit it yourself.",
+   "promise": false,
+   "why": "bot",
+   "from": "dependabot[bot]",
+   "mine": false
+  },
+  {
+   "text": "Thanks!",
+   "promise": false,
+   "why": "thanks"
+  },
+  {
+   "text": "Let me know if you need anything else.",
+   "promise": false,
+   "why": "let me know"
+  },
+  {
+   "text": "Would you be able to add a test?",
+   "promise": false,
+   "why": "question"
+  },
+  {
+   "text": "The CI will run again on push.",
+   "promise": false,
+   "why": "third-person"
+  },
+  {
+   "text": "That will be fixed by #123.",
+   "promise": false,
+   "why": "third-person"
+  },
+  {
+   "text": "Can I work on this?",
+   "promise": false,
+   "why": "question"
+  },
+  {
+   "text": "We'll see.",
+   "promise": false,
+   "why": "non-committal"
+  },
+  {
+   "text": "Not sure if I'll have time.",
+   "promise": false,
+   "why": "uncertain"
+  },
+  {
+   "text": "Maybe I'll look at it later.",
+   "promise": false,
+   "why": "hedge"
+  },
+  {
+   "text": "I'd love to help but I can't commit to it right now.",
+   "promise": false,
+   "why": "decline"
+  },
+  {
+   "text": "Duplicate of #88",
+   "promise": false,
+   "why": "status note"
+  },
+  {
+   "text": "Merged, thanks for the contribution 🎉",
+   "promise": false,
+   "why": "status note"
+  },
+  {
+   "text": "Hmm, I wonder if it'll work on Windows?",
+   "promise": false,
+   "why": "question"
+  },
+  {
+   "text": "You'll need to run `make build` first.",
+   "promise": false,
+   "why": "instruction to someone else"
+  },
+  {
+   "text": "They will release the fix upstream next week.",
+   "promise": false,
+   "why": "third-person"
+  },
+  {
+   "text": "Did you check https://docs.example.com/will-it-work ?",
+   "promise": false,
+   "why": "url"
+  },
+  {
+   "text": "I'll be honest, I don't like this approach.",
+   "promise": false,
+   "why": "figure of speech"
+  },
+  {
+   "text": "Running `pip install foo` will fix it.",
+   "promise": false,
+   "why": "third-person"
+  },
+  {
+   "text": "Unless someone objects, this will go out in the next release.",
+   "promise": false,
+   "why": "this will"
+  },
+  {
+   "text": "There will be a breaking change in 3.0.",
+   "promise": false,
+   "why": "third-person"
+  },
+  {
+   "text": "I'll admit this is confusing.",
+   "promise": false,
+   "why": "figure of speech"
+  },
+  {
+   "text": "Who will review this?",
+   "promise": false,
+   "why": "question"
+  },
+  {
+   "text": "When will this be released?",
+   "promise": false,
+   "why": "question"
+  },
+  {
+   "text": "Should I update the PR?",
+   "promise": false,
+   "why": "question"
+  },
+  {
+   "text": "I'll leave that to the maintainers.",
+   "promise": false,
+   "why": "deferral"
+  },
+  {
+   "text": "Please rebase, otherwise it will conflict.",
+   "promise": false,
+   "why": "it will"
+  },
+  {
+   "text": "If this gets approved we'll merge it next week.",
+   "promise": false,
+   "why": "conditional"
+  },
+  {
+   "text": "I won't be merging this until the RFC is accepted.",
+   "promise": false,
+   "why": "negation"
+  },
+  {
+   "text": "Thanks, I'll pass.",
+   "promise": false,
+   "why": "decline"
+  },
+  {
+   "text": "We will not accept PRs without tests.",
+   "promise": false,
+   "why": "negation"
+  },
+  {
+   "text": "The bug is in the cache layer. It will only show up under load. Assigned to @bob.",
+   "promise": false,
+   "why": "multi-sentence, no promise"
+  },
+  {
+   "text": "I'm not going to merge this as is.",
+   "promise": false,
+   "why": "negation"
+  },
+  {
+   "text": "We'll never support Python 2 again.",
+   "promise": false,
+   "why": "negation"
+  },
+  {
+   "text": "Hopefully it'll be fixed in the next nightly.",
+   "promise": false,
+   "why": "third-person hope"
+  }
+ ]
+}

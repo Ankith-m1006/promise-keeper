@@ -62,7 +62,8 @@ def parse_due(text, sent):
             d = fn(m)
             if d:
                 return d, m.group(0)
-    m = re.search(r"\b(soon|shortly|asap|in a bit|later)\b", t)
+    m = re.search(r"\b(soon|shortly|asap|in a bit|later|(?:next|this|the next) sprint|"
+                  r"after the (?:holidays|break|new year)|next release|eventually)\b", t)
     if m:  # a vague time is kept as words; we never make up a date for it
         return None, m.group(0)
     return None, None
