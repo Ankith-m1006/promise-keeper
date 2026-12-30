@@ -7,6 +7,7 @@ It reads GitHub through the **Sprites GitHub connector**, so no token ever sits 
 - "I'll send you the deck by Monday" → **You → Ravi: send the deck**, due Mon 28 Dec.
 - "We will pay invoice #114 by the 30th" → **Priya → you**, due 30 Dec. If it's late, you get a polite follow-up draft.
 - A later "as promised, here is the deck" closes the first one as **kept** by itself.
+- A promise made on a GitHub issue is closed as **kept** when your PR that fixes it is merged, or when you close the issue yourself as completed. The Kept card links to the PR or the issue as proof. Someone else closing the issue never counts.
 - Ask "What did I promise Ravi?" and get the answer with the exact words and a link to where you said them.
 
 ## How it works
@@ -17,6 +18,7 @@ It reads GitHub through the **Sprites GitHub connector**, so no token ever sits 
 | `pk/extract.py` | Finds commitments ("I'll…", "we will…", "leave it with me…"), skips look-alikes ("let me know", "see you", quoted replies), and works out who and what. |
 | `pk/dates.py` | Turns "by Friday", "tonight", "next week", "5 Jan", "by the 30th" into a date, counted from when the message was sent. Vague words like "soon" stay as words: it never makes up a date. |
 | `pk/ledger.py` | The ledger on the Sprite. The same words said to many people are kept as one promise listing everyone. |
+| `pk/github_kept.py` | During `scan`, checks each open GitHub promise you made (at most once every 6 hours): a merged PR of yours that says "fixes #N", "closes #N" or links the issue, or the issue closed by you as completed, marks it kept with that link. If in doubt, it stays open. |
 | `pk/box.py` | Optional: copies the ledger to a `Promise Keeper` folder in your Box, with one note per promise holding the exact words as proof. |
 | `pk/web.py` | The page on the Sprite's URL: due today, late, both directions, kept, ask, and the app switches. |
 
