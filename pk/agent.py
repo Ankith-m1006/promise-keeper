@@ -2,11 +2,11 @@
 import datetime as dt
 import importlib
 
-from . import box, config, ledger, remind
+from . import box, config, github_kept, ledger, remind
 from .extract import find_promises
 
 
-def scan(today=None):
+def scan(today=None, now=None):
     today = today or dt.date.today()
     cfg = config.load()
     since = cfg.get("last_scan") or (today - dt.timedelta(days=cfg["lookback_days"])).isoformat()
@@ -22,6 +22,12 @@ def scan(today=None):
                 new += ledger.add(items, find_promises(msg))
         except Exception as e:
             errors[name] = str(e)[:200]
+    if cfg["sources"].get("github"):
+        try:  # kept on GitHub: my merged PR, or the issue closed by me (each promise at most every 6 hours)
+            _, errs = github_kept.check(items, now)
+            errors.update({f"github_kept {k}": v for k, v in errs.items()})
+        except Exception as e:
+            errors["github_kept"] = str(e)[:200]
     ledger.save(items)
     if cfg.get("box") and (new or not cfg.get("last_scan")):
         try:

@@ -39,6 +39,8 @@ def card(p, today):
     due = p.get("due")
     if p["status"] == "kept":
         state = f"<span class=kept>Kept {html.escape(p.get('closed') or '')}</span>"
+        if (p.get("kept_by") or {}).get("link"):
+            state += f"<a href='{html.escape(p['kept_by']['link'])}' target=_blank rel=noopener>{html.escape(p['kept_by'].get('why') or 'proof')}</a>"
     elif p["status"] == "done":
         state = "<span class=kept>Done</span>"
     elif p["status"] == "dropped":
