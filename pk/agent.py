@@ -2,7 +2,7 @@
 import datetime as dt
 import importlib
 
-from . import box, config, github_kept, ledger, remind
+from . import box, config, github_kept, ledger, remind, stats
 from .extract import find_promises
 
 
@@ -46,5 +46,16 @@ def morning(today=None):
     ledger.save(items)
     lines = [remind.line(p, today) + (f"\n  {p['link']}" if p.get("link") else "") for p in due + late]
     text = ("Today:\n- " + "\n- ".join(lines)) if lines else "No promises due today."
+    if items:
+        text += "\n\n" + stats.score(items, today)["line"]
     sent = remind.notify(text, config.load(), today) if lines else []
+    return text, sent
+
+
+def recap(today=None, send=False):
+    """The weekly recap. With send, it goes to the notify channels; the github channel keeps its own
+    once-a-day key (github_recap_last), so a recap never blocks that day's morning list."""
+    today = today or dt.date.today()
+    text = stats.recap(ledger.load(), today)
+    sent = remind.notify(text, config.load(), today, guard="github_recap_last") if send else []
     return text, sent

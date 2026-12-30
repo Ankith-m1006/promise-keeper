@@ -60,8 +60,9 @@ def today_list(items, today):
     return due, late
 
 
-def notify(text, cfg, day=None, force=False):
-    """Send the day's list where you want it. Each channel is a connector; none is required."""
+def notify(text, cfg, day=None, force=False, guard="github_inbox_last"):
+    """Send the day's list where you want it. Each channel is a connector; none is required.
+    guard: the config key that keeps the github channel to one comment per date (the recap uses its own)."""
     sent = []
     for ch in cfg.get("notify", []):
         try:
@@ -70,7 +71,7 @@ def notify(text, cfg, day=None, force=False):
             elif ch == "discord":
                 gateway.request("discord", "POST", f"/channels/{cfg['discord_channel']}/messages", {"content": text[:1900]})
             elif ch == "github":
-                if not github_inbox(text, cfg, day or dt.date.today(), force):
+                if not github_inbox(text, cfg, day or dt.date.today(), force, guard):
                     ch += " (already sent today)"
             sent.append(ch)
         except Exception as e:  # a channel that fails must not stop the others
@@ -78,13 +79,13 @@ def notify(text, cfg, day=None, force=False):
     return sent
 
 
-def github_inbox(text, cfg, day, force=False):
+def github_inbox(text, cfg, day, force=False, guard="github_inbox_last"):
     """One open issue in your repo; each morning's list is a comment on it, so the GitHub app on your phone
     shows it as a notification. At most one comment per date. Returns False if today was already sent."""
     repo = cfg.get("github_inbox_repo")
     if not repo:
         raise ValueError('github_inbox_repo is not set (e.g. "Ankith-m1006/promise-keeper")')
-    if not force and cfg.get("github_inbox_last") == day.isoformat():
+    if not force and cfg.get(guard) == day.isoformat():
         return False
     me = gateway.request("github", "GET", "/user").get("login", "")
     open_ = gateway.request("github", "GET", f"/repos/{repo}/issues", query={"state": "open", "creator": me,
@@ -97,8 +98,8 @@ def github_inbox(text, cfg, day, force=False):
     body = re.sub(r"(^|[^\w])@(?=\w)", r"\1", f"{day.isoformat()}\n\n{text}")  # no @mentions
     gateway.request("github", "POST", f"/repos/{repo}/issues/{issue['number']}/comments", {"body": body[:60000]})
     if not force:
-        cfg["github_inbox_last"] = day.isoformat()
+        cfg[guard] = day.isoformat()
         saved = config.load()
-        saved["github_inbox_last"] = day.isoformat()
+        saved[guard] = day.isoformat()
         config.save(saved)
     return True

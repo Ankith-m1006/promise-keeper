@@ -22,7 +22,8 @@ It reads GitHub through the **Sprites GitHub connector**, so no token ever sits 
 | `pk/box.py` | Optional: copies the ledger to a `Promise Keeper` folder in your Box, with one note per promise holding the exact words as proof. |
 | `pk/ical.py` | Add to calendar: a `.ics` file per promise with a date (all-day on the due day, the exact words and link in the notes, an alarm at 09:00), plus one feed of every open promise. |
 | Snooze (`pk/ledger.py`) | Moves a due date to tomorrow or next Monday. The old date is kept, and the page says "snoozed to Mon 4 Jan". |
-| `pk/web.py` | The page on the Sprite's URL: due today, late, both directions, kept, ask, and the app switches. |
+| `pk/stats.py` | The promise score ("You kept 7 of 9 promises (5 on time)", and how many others kept theirs) and the weekly recap. Only promises that came due or were closed are scored; a promise with no date counts as kept or not, never as on time or late; one promise made to many people counts once. |
+| `pk/web.py` | The page on the Sprite's URL: a score strip ("Kept 7 of 9 · 5 on time"), due today, late, both directions, kept, ask, and the app switches. |
 
 Every call to an app goes through the **Sprites connector gateway** (`http://sprite.internal/v1/gateway/...`). The keys never sit on the Sprite.
 
@@ -31,7 +32,9 @@ Every call to an app goes through the **Sprites connector gateway** (`http://spr
 ```
 python3 -m pk on github      # switch an app on (gmail, github, sample)
 python3 -m pk scan           # read new messages, catch promises
-python3 -m pk morning        # today's list: due + late, with drafts
+python3 -m pk morning        # today's list: due + late, with drafts, and your score
+python3 -m pk recap         # the last 7 days: made, kept, still late, coming up, score
+python3 -m pk recap --send  # the same, sent to your notify channels (once a day on GitHub)
 python3 -m pk ask "what does Priya owe me?"
 python3 -m pk ics [id]       # calendar file for one promise, or all open ones (page: /ics?id=<id>, /ics)
 python3 -m pk snooze <id> tomorrow   # or monday
@@ -49,6 +52,8 @@ The morning list can go to your phone through the **GitHub app**, using the same
 ```
 
 Promise Keeper keeps one open issue, **Promise Keeper: today's list**, in that repo (it opens it the first time, as you). Each morning it adds a comment with what is due today and what is late, with links. Nothing due or late means no comment, and it never comments twice on the same date. Install the GitHub app, sign in, and turn on push notifications: you are subscribed to the issue because you opened it. Run `python3 -m pk notify-test` once to check it arrives. If `github_inbox_repo` is missing, that channel prints a clear error and the other channels still run.
+
+`python3 -m pk recap --send` posts the weekly recap to the same channels. On GitHub it has its own once-a-day date (`github_recap_last`), so a recap and that day's morning list never block each other.
 
 Offline demo with the sample inbox: `PK_FAKE=1 python3 -m pk on sample && PK_FAKE=1 python3 -m pk scan`.
 Tests: `python3 -m unittest discover -s tests -t .`

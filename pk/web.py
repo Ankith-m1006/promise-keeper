@@ -5,7 +5,7 @@ import os
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import agent, config, gateway, ledger, remind
+from . import agent, config, gateway, ledger, remind, stats
 
 TOKEN = os.environ.get("PK_TOKEN", "")
 # key: (label, how it reads, available on this Sprite)
@@ -166,6 +166,22 @@ def cal_and_snooze(p):
     return f"<div class=meta>{out}</div>" if out else ""
 
 
+def score_strip(items, today):
+    """One line near the top: "Kept 7 of 9 · 5 on time · others kept 3 of 4". Empty until something is scored."""
+    sc = stats.score(items, today)
+    m, t = sc["mine"], sc["theirs"]
+    bits = []
+    if m["scored"]:
+        bits.append(f"Kept {m['kept']} of {m['scored']}")
+        if m["on_time"] or m["kept_late"]:
+            bits.append(f"{m['on_time']} on time")
+    if t["scored"]:
+        bits.append(("others" if bits else "Others") + f" kept {t['kept']} of {t['scored']}")
+    if not bits:
+        return ""
+    return f"<p class='sub score' title='{html.escape(sc['line'])}'>{' · '.join(bits)}</p>"
+
+
 
 
 def page(query=""):
@@ -182,6 +198,7 @@ def page(query=""):
            f"<form class=ask action='/' role=search><input type=text name=q aria-label='Ask about a promise' "
            f"placeholder='What did I promise Ravi?' value='{html.escape(query)}'>"
            f"<button class=main>Ask</button></form>{clear}"]
+    out.append(score_strip(items, today))
     if query:
         out.append(section(f"Answers for “{html.escape(query)}”", ledger.ask(items, query)[:6], today,
                            "No promise matches that."))
