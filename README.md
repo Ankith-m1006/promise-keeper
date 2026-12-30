@@ -1,6 +1,8 @@
 # Promise Keeper
 
-A personal agent on a Fly.io Sprite that catches the promises you make, and the ones made to you, in the apps you switch on. It keeps them in your own Box and reminds you on the day, with the message that keeps the promise already drafted.
+A personal agent on a Fly.io Sprite that catches the promises you make, and the ones made to you, in the apps you switch on. It keeps them on the Sprite (and in your Box, if you connect it) and reminds you on the day, with the message that keeps the promise already drafted.
+
+It reads GitHub through the **Sprites GitHub connector**, so no token ever sits on the Sprite. On its first real run it found that I had told 29 people "We'll open bounties soon" on my repo's bounty issues, and it showed that as one promise made to all 29.
 
 - "I'll send you the deck by Monday" → **You → Ravi: send the deck**, due Mon 28 Dec.
 - "We will pay invoice #114 by the 30th" → **Priya → you**, due 30 Dec. If it's late, you get a polite follow-up draft.
@@ -13,8 +15,9 @@ A personal agent on a Fly.io Sprite that catches the promises you make, and the 
 |---|---|
 | Sources (`pk/sources/`) | One adapter per app, each switched on or off. An app that is off is never opened. |
 | `pk/extract.py` | Finds commitments ("I'll…", "we will…", "leave it with me…"), skips look-alikes ("let me know", "see you", quoted replies), and works out who and what. |
-| `pk/dates.py` | Turns "by Friday", "tonight", "next week", "5 Jan", "by the 30th" into a date, counted from when the message was sent. |
-| `pk/box.py` | Keeps the ledger in a `Promise Keeper` folder in your Box, with one note per promise holding the exact words as proof. |
+| `pk/dates.py` | Turns "by Friday", "tonight", "next week", "5 Jan", "by the 30th" into a date, counted from when the message was sent. Vague words like "soon" stay as words: it never makes up a date. |
+| `pk/ledger.py` | The ledger on the Sprite. The same words said to many people are kept as one promise listing everyone. |
+| `pk/box.py` | Optional: copies the ledger to a `Promise Keeper` folder in your Box, with one note per promise holding the exact words as proof. |
 | `pk/web.py` | The page on the Sprite's URL: due today, late, both directions, kept, ask, and the app switches. |
 
 Every call to an app goes through the **Sprites connector gateway** (`http://sprite.internal/v1/gateway/...`). The keys never sit on the Sprite.
