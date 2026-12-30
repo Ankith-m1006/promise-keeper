@@ -30,7 +30,19 @@ python3 -m pk scan           # read new messages, catch promises
 python3 -m pk morning        # today's list: due + late, with drafts
 python3 -m pk ask "what does Priya owe me?"
 python3 -m pk serve 8080     # the page
+python3 -m pk notify-test    # send one test reminder to each notify channel
 ```
+
+## Reminders on your phone
+
+The morning list can go to your phone through the **GitHub app**, using the same GitHub connector (no new key). Put this in `~/.promise-keeper/config.json`:
+
+```
+"notify": ["github"],
+"github_inbox_repo": "Ankith-m1006/promise-keeper"
+```
+
+Promise Keeper keeps one open issue, **Promise Keeper: today's list**, in that repo (it opens it the first time, as you). Each morning it adds a comment with what is due today and what is late, with links. Nothing due or late means no comment, and it never comments twice on the same date. Install the GitHub app, sign in, and turn on push notifications: you are subscribed to the issue because you opened it. Run `python3 -m pk notify-test` once to check it arrives. If `github_inbox_repo` is missing, that channel prints a clear error and the other channels still run.
 
 Offline demo with the sample inbox: `PK_FAKE=1 python3 -m pk on sample && PK_FAKE=1 python3 -m pk scan`.
 Tests: `python3 -m unittest discover -s tests -t .`

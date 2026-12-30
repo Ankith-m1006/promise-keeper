@@ -1,0 +1,4 @@
+{"GET /user": {"login": "Ankith-m1006"},
+ "GET /repos/Ankith-m1006/promise-keeper/issues": [],
+ "POST /repos/Ankith-m1006/promise-keeper/issues": {"number": 1, "title": "Promise Keeper: today's list"},
+ "POST /repos/Ankith-m1006/promise-keeper/issues/1/comments": {"id": 101}}

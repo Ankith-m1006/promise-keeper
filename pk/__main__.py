@@ -1,4 +1,4 @@
-"""python3 -m pk scan | morning | serve [port] | ask "what did I promise Ravi?" | on <app> | off <app>"""
+"""python3 -m pk scan | morning | notify-test | serve [port] | ask "what did I promise Ravi?" | on <app> | off <app>"""
 import sys
 
 from . import agent, config, ledger, remind
@@ -14,6 +14,9 @@ def main(argv):
     elif cmd == "morning":
         text, sent = agent.morning()
         print(text)
+        print("sent to:", ", ".join(sent) or "nowhere (no notify channel on)")
+    elif cmd == "notify-test":
+        sent = remind.notify("Promise Keeper test: reminders reach you here.", config.load(), force=True)
         print("sent to:", ", ".join(sent) or "nowhere (no notify channel on)")
     elif cmd == "ask":
         for p in ledger.ask(ledger.load(), " ".join(argv[2:]))[:5]:

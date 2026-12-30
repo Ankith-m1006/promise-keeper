@@ -38,7 +38,7 @@ def morning(today=None):
     items = ledger.load()
     due, late = remind.today_list(items, today)
     ledger.save(items)
-    lines = [remind.line(p, today) for p in due + late]
+    lines = [remind.line(p, today) + (f"\n  {p['link']}" if p.get("link") else "") for p in due + late]
     text = ("Today:\n- " + "\n- ".join(lines)) if lines else "No promises due today."
-    sent = remind.notify(text, config.load()) if lines else []
+    sent = remind.notify(text, config.load(), today) if lines else []
     return text, sent

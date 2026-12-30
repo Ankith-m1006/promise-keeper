@@ -65,10 +65,13 @@ def request(provider, method, path, body=None, headers=None, raw=False, query=No
 # ---------- fixtures, for tests and the offline demo ----------
 FIX = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fixtures")
 SENT = []  # what the fake gateway was asked to write
+TABLES = {}  # tests put a provider's replies here instead of fixtures/<provider>.json
 
 
 def _fake(provider, method, path, body, query):
     SENT.append((provider, method, path, body if not isinstance(body, (bytes, bytearray)) else len(body)))
+    if provider in TABLES:
+        return TABLES[provider].get(f"{method} {path.split('?')[0]}", {})
     f = os.path.join(FIX, f"{provider}.json")
     try:
         with open(f) as fh:

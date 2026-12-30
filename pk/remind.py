@@ -2,7 +2,9 @@
 import datetime as dt
 import re
 
-from . import gateway, ledger
+from . import config, gateway, ledger
+
+INBOX_TITLE = "Promise Keeper: today's list"
 
 
 def first(name):
@@ -53,7 +55,7 @@ def today_list(items, today):
     return due, late
 
 
-def notify(text, cfg):
+def notify(text, cfg, day=None, force=False):
     """Send the day's list where you want it. Each channel is a connector; none is required."""
     sent = []
     for ch in cfg.get("notify", []):
@@ -62,7 +64,36 @@ def notify(text, cfg):
                 gateway.request("pushover", "POST", "/1/messages.json", {"title": "Promise Keeper", "message": text[:1000]})
             elif ch == "discord":
                 gateway.request("discord", "POST", f"/channels/{cfg['discord_channel']}/messages", {"content": text[:1900]})
+            elif ch == "github":
+                if not github_inbox(text, cfg, day or dt.date.today(), force):
+                    ch += " (already sent today)"
             sent.append(ch)
         except Exception as e:  # a channel that fails must not stop the others
             print("notify failed", ch, e, flush=True)
     return sent
+
+
+def github_inbox(text, cfg, day, force=False):
+    """One open issue in your repo; each morning's list is a comment on it, so the GitHub app on your phone
+    shows it as a notification. At most one comment per date. Returns False if today was already sent."""
+    repo = cfg.get("github_inbox_repo")
+    if not repo:
+        raise ValueError('github_inbox_repo is not set (e.g. "Ankith-m1006/promise-keeper")')
+    if not force and cfg.get("github_inbox_last") == day.isoformat():
+        return False
+    me = gateway.request("github", "GET", "/user").get("login", "")
+    open_ = gateway.request("github", "GET", f"/repos/{repo}/issues", query={"state": "open", "creator": me,
+                                                                             "per_page": 100}) or []
+    issue = next((i for i in open_ if i.get("title") == INBOX_TITLE and "pull_request" not in i), None)
+    if not issue:
+        issue = gateway.request("github", "POST", f"/repos/{repo}/issues", {
+            "title": INBOX_TITLE, "body": "Promise Keeper posts the day's due and late promises here as a comment "
+                                          "each morning. Keep this issue open and watched to get them on your phone."})
+    body = re.sub(r"(^|[^\w])@(?=\w)", r"\1", f"{day.isoformat()}\n\n{text}")  # no @mentions
+    gateway.request("github", "POST", f"/repos/{repo}/issues/{issue['number']}/comments", {"body": body[:60000]})
+    if not force:
+        cfg["github_inbox_last"] = day.isoformat()
+        saved = config.load()
+        saved["github_inbox_last"] = day.isoformat()
+        config.save(saved)
+    return True

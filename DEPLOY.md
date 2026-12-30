@@ -6,3 +6,4 @@
 - Automations: `scan` hourly at :17 IST, `morning` 08:00 IST (scan + reminders). Log: /home/sprite/pk.log
 - Connectors needed: Box (ledger + proof notes), GitHub (comments source). Grant them to this Sprite (label app:promise-keeper).
 - No Google Workspace connector in this org's catalog, so Gmail is not available.
+- Phone reminders: no Pushover/Discord connector here, so `morning` posts to GitHub instead. On the Sprite, set in /home/sprite/.promise-keeper/config.json: `"notify": ["github"], "github_inbox_repo": "Ankith-m1006/promise-keeper"`, then run `python3 -m pk notify-test` once. Comments land on the open issue "Promise Keeper: today's list" (created on first send); the GitHub mobile app pushes them. The last sent date is kept in config.json as `github_inbox_last`.
