@@ -62,6 +62,23 @@ class Agent(unittest.TestCase):
         self.assertIn("call you on Sunday evening", html)
         self.assertIn("Draft a polite follow-up", html)
 
+    def test_page_lists_everyone_a_grouped_promise_went_to(self):
+        base = {"direction": "mine", "what": "open bounties soon", "quote": "We'll open bounties soon.",
+                "status": "open", "source": "github", "sent": "2026-12-28", "link": ""}
+        items = []
+        ledger.add(items, [dict(base, id=f"x{i}", person=f"user{i}") for i in range(4)])
+        ledger.save(items)
+        html = web.page()
+        self.assertIn("<details class=people>", html)
+        self.assertIn("and 3 others", html)
+        for i in range(4):
+            self.assertIn(f"<li>user{i}</li>", html)
+
+    def test_gmail_is_not_a_switch(self):
+        html = web.page()
+        self.assertNotIn("name=gmail", html)
+        self.assertIn("Not available<br>on this Sprite", html)
+
 
 if __name__ == "__main__":
     unittest.main()
