@@ -5,7 +5,7 @@ import os
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import agent, config, ledger, remind
+from . import agent, config, ledger, remind, stats
 
 TOKEN = os.environ.get("PK_TOKEN", "")
 APPS = {"gmail": "Gmail (sent mail and replies)", "github": "GitHub comments", "sample": "Sample inbox (demo)"}
@@ -63,6 +63,22 @@ def card(p, today):
             f"<span>said {html.escape(p['sent'])}</span>{link}</div>{actions}</div>")
 
 
+def score_strip(items, today):
+    """One line near the top: "Kept 7 of 9 · 5 on time · others kept 3 of 4". Empty until something is scored."""
+    sc = stats.score(items, today)
+    m, t = sc["mine"], sc["theirs"]
+    bits = []
+    if m["scored"]:
+        bits.append(f"Kept {m['kept']} of {m['scored']}")
+        if m["on_time"] or m["kept_late"]:
+            bits.append(f"{m['on_time']} on time")
+    if t["scored"]:
+        bits.append(("others" if bits else "Others") + f" kept {t['kept']} of {t['scored']}")
+    if not bits:
+        return ""
+    return f"<p class='sub score' title='{html.escape(sc['line'])}'>{' · '.join(bits)}</p>"
+
+
 def section(title, ps, today):
     body = "".join(card(p, today) for p in ps) or "<p class=empty>Nothing here.</p>"
     return f"<h2>{title}</h2>{body}"
@@ -77,6 +93,7 @@ def page(query=""):
            f"<p class=sub>Promises you made, and promises made to you, caught from the apps you switch on.</p>"
            f"<form class=ask action='/'><input type=text name=q placeholder='What did I promise Ravi?' value='{html.escape(query)}'>"
            f"<button>Ask</button></form>"]
+    out.append(score_strip(items, today))
     if query:
         out.append(section(f"Answers for “{html.escape(query)}”", ledger.ask(items, query)[:6], today))
     due, late = ledger.due_on(items, today), ledger.late(items, today)
