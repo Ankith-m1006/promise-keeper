@@ -55,7 +55,6 @@ def parse_due(text, sent):
         (r"\b(?:next )?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b",
          lambda m: _next_weekday(sent, DAYS.index(m.group(1)), allow_today=False)),  # said on a Sunday, "Sunday" means next one
         (r"\bby the (\d{1,2})(?:st|nd|rd|th)\b", lambda m: _by_the(sent, int(m.group(1)))),
-        (r"\b(soon|shortly|asap|in a bit|later)\b", lambda m: sent + dt.timedelta(days=2)),
     ]
     for pat, fn in rules:
         m = re.search(pat, t)
@@ -63,6 +62,9 @@ def parse_due(text, sent):
             d = fn(m)
             if d:
                 return d, m.group(0)
+    m = re.search(r"\b(soon|shortly|asap|in a bit|later)\b", t)
+    if m:  # a vague time is kept as words; we never make up a date for it
+        return None, m.group(0)
     return None, None
 
 

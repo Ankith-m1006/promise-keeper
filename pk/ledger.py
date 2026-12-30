@@ -34,14 +34,25 @@ def add(items, new):
     """Add new promises; skip ones already there (same id, or same person and same words)."""
     have = {p["id"] for p in items}
     key = {(p["person"].lower(), p["what"].lower()) for p in items}
+    same = {(p["direction"], p["what"].lower(), p.get("quote", "").lower()): p for p in items if p["status"] == "open"}
     added = []
     for p in new:
         k = (p["person"].lower(), p["what"].lower())
         if p["id"] in have or k in key:
             continue
+        twin = same.get((p["direction"], p["what"].lower(), p.get("quote", "").lower()))
+        if twin and p["direction"] == "mine":
+            # the same words said to many people is one promise, made to all of them
+            twin.setdefault("also", [])
+            if p["person"] not in twin["also"] and p["person"] != twin["person"]:
+                twin["also"].append(p["person"])
+            have.add(p["id"])
+            key.add(k)
+            continue
         items.append(p)
         have.add(p["id"])
         key.add(k)
+        same[(p["direction"], p["what"].lower(), p.get("quote", "").lower())] = p
         added.append(p)
     return added
 
@@ -103,3 +114,9 @@ def close_kept(items, msg):
             p["status"], p["closed"], p["kept_link"] = "kept", str(msg.get("date", ""))[:10], msg.get("link", "")
             closed.append(p)
     return closed
+
+
+def who(p):
+    """The person, or "Ravi and 28 others" when the same promise went to many people."""
+    n = len(p.get("also") or [])
+    return p["person"] + (f" and {n} other{'s' if n != 1 else ''}" if n else "")

@@ -68,3 +68,22 @@ class Extract(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GroupAndVagueTest(unittest.TestCase):
+    def test_soon_has_no_made_up_date(self):
+        import datetime as dt
+        from pk import dates
+        d, words = dates.parse_due("We'll open bounties soon.", dt.date(2026, 12, 29))
+        self.assertIsNone(d)
+        self.assertEqual(words, "soon")
+
+    def test_same_words_to_many_people_is_one_promise(self):
+        from pk import ledger
+        base = {"direction": "mine", "what": "open bounties soon", "quote": "We'll open bounties soon.", "status": "open"}
+        new = [dict(base, id=f"x{i}", person=f"user{i}") for i in range(5)]
+        items = []
+        added = ledger.add(items, new)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(len(added), 1)
+        self.assertEqual(ledger.who(items[0]), "user0 and 4 others")

@@ -35,7 +35,7 @@ details{margin-top:8px}pre{white-space:pre-wrap;background:var(--tag);padding:10
 
 def card(p, today):
     mine = p["direction"] == "mine"
-    who = f"You → {html.escape(p['person'])}" if mine else f"{html.escape(p['person'])} → you"
+    who = f"You → {html.escape(ledger.who(p))}" if mine else f"{html.escape(p['person'])} → you"
     due = p.get("due")
     if p["status"] == "kept":
         state = f"<span class=kept>Kept {html.escape(p.get('closed') or '')}</span>"

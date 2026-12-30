@@ -37,7 +37,7 @@ def strip_due(what, p):
 
 def line(p, today):
     if p["direction"] == "mine":
-        head = f"You promised {p['person']}: {p['what']}"
+        head = f"You promised {ledger.who(p)}: {p['what']}"
     else:
         head = f"{p['person']} promised you: {p['what']}"
     if p.get("due") and p["due"] < today.isoformat():
