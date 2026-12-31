@@ -1,8 +1,10 @@
 """The promise ledger: one JSON file, mirrored to Box."""
 import datetime as dt
+import fcntl
 import json
 import os
 import re
+import threading
 
 HOME = os.environ.get("PK_HOME", os.path.expanduser("~/.promise-keeper"))
 STOP = {"what", "did", "i", "promise", "promised", "to", "the", "a", "an", "do", "does", "owe", "owes", "me", "my",
@@ -15,6 +17,42 @@ def path(name, home=None):
     home = home or HOME
     os.makedirs(home, exist_ok=True)
     return os.path.join(home, name)
+
+
+class Lock:
+    """One load-change-save at a time, between threads and between processes (the page, the morning run, the CLI)."""
+
+    def __init__(self, name):
+        self.name, self.thread, self.f = name, threading.Lock(), None
+
+    def __enter__(self):
+        self.thread.acquire()
+        try:
+            self.f = open(path(self.name), "a")
+            fcntl.flock(self.f, fcntl.LOCK_EX)
+        except BaseException:
+            self.thread.release()
+            raise
+        return self
+
+    def __exit__(self, *a):
+        self.f.close()  # closing gives the file lock back
+        self.thread.release()
+
+
+LOCK = Lock("ledger.lock")
+
+
+def write_private(file, text):
+    """Atomic and owner-only (0600): a reader sees the old file or the new one, never half of one."""
+    tmp = file + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        os.fchmod(f.fileno(), 0o600)
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, file)
 
 
 def load(home=None):

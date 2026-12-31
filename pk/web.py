@@ -4,11 +4,12 @@ import html
 import http.cookies
 import hmac
 import os
+import sys
 import urllib.parse
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import agent, config, gateway, ledger, remind, stats
+from . import act, agent, config, connectors, gateway, ledger, remind, stats
 
 TOKEN = os.environ.get("PK_TOKEN", "")
 # key: (label, how it reads, available on this Sprite)
@@ -136,6 +137,17 @@ pre{white-space:pre-wrap;font:13px/1.6 var(--mono);padding:16px;background:var(-
 .switch:after{top:11px;left:3px;width:22px;height:22px;background:white;box-shadow:0 1px 3px #0004}
 .switch:checked:before{background:linear-gradient(#2459d6,#3d7cf2)}
 .switch:checked:after{left:23px}
+.agent form,.act form{display:grid;gap:10px}
+.agent textarea,.act textarea,.act input[type=text]{width:100%;font:400 16px/1.45 var(--sans);color:var(--ink);background:var(--card);
+border:1px solid var(--hair);border-radius:12px;padding:10px 12px}
+.agent textarea{min-height:76px}.act textarea{min-height:120px}
+.agent .actions,.act .actions{display:flex}
+.said{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 0;border-bottom:1px solid var(--border)}
+.act pre{overflow-wrap:anywhere;margin:12px 0}
+.act label{display:grid;gap:4px;font-size:13px}
+.warn{background:var(--duebg);color:var(--due);border-radius:10px;padding:8px 12px;margin:8px 0;overflow-wrap:anywhere}
+.log{list-style:none;padding:0}
+.log li{padding:8px 0;font-size:13px;overflow-wrap:anywhere;color:var(--ink75)}
 @media(max-width:960px){
  .overview{padding:24px;gap:18px}
  .jump{font-size:13px}
@@ -265,6 +277,9 @@ def card(p, today):
     controls = actions + cal_and_snooze(p, draft)
     if controls:
         controls = f"<div class=buttons>{controls}</div>"
+    if p["status"] == "open":
+        controls += (f"<form class=inline method=post action='/agent/work'><input type=hidden name=id value='{html.escape(p['id'])}'>"
+                     f"<button>{icon('spark', 16)}{'Help me keep this' if mine else 'Help me follow up'}</button></form>")
     return (f"<article class=p><div class=top>{who}{state}</div>"
             f"<h3 class=what>{html.escape(p['what'])}</h3>"
             f"<q>{html.escape(p['quote'])}</q><div class=meta><span class=tag>{html.escape(tag or '')}</span>"
@@ -324,6 +339,100 @@ def score_strip(items, today):
     return f"<p class='sub score' title='{html.escape(sc['line'])}'>{icon('check')}{' · '.join(bits)}</p>"
 
 
+CHAT = []  # this page's talk with the agent: (who, text), in memory only
+CHAT_MAX = 20
+WORDS = {"asked": "You asked", "working": "Worked on", "read": "Read", "own": "Changed your list", "prepared": "Prepared",
+         "did": "Did", "failed": "Failed", "unsure": "Unsure", "edited": "You edited", "dismissed": "You dismissed"}
+
+
+def chat_box():
+    talk = "".join(f"<p class=said><b>{'You' if who == 'user' else 'Agent'}:</b> {html.escape(text)}</p>" for who, text in CHAT)
+    clear = "<button name=clear value=1 formnovalidate>Clear this talk</button>" if CHAT else ""
+    return (f"<section id=agent class=agent><h2>Tell your agent what to do</h2><div class=p>{talk}"
+            "<form method=post action='/agent/ask'><textarea name=text required maxlength=4000 aria-label='Tell your agent what to do' "
+            "placeholder='Tell Rahul I will be 10 minutes late. What do I owe people this week?'></textarea>"
+            f"<div class=actions><button class=main>Ask your agent</button>{clear}</div></form>"
+            "<p class=note>It can look things up by itself. Anything it would send, post or change waits below for your OK. "
+            "This can take a minute.</p></div></section>")
+
+
+def action_card(a, promises_by_id):
+    """One prepared action with everything it would do, in full, and the owner's three choices."""
+    e, aid = html.escape, html.escape(a["id"])
+    p = promises_by_id.get(a.get("promise_id"))
+    out = [f"<article class='p act' id='{aid}'><div class=top><b>{e(a['tool'].replace('_', ' '))}</b>"
+           f"<span class='date{'' if a['status'] == 'waiting' else ' due'}'>{e(a['status'])}</span></div>"]
+    if p:
+        out.append(f"<p class=note>For: {e(p['what'])} ({e(ledger.who(p))})</p>")
+    if a.get("why"):
+        out.append(f"<p class=note>Why: {e(a['why'])}</p>")
+    out += [f"<p class=warn role=alert>{e(w)}</p>" for w in a.get("warnings") or []]
+    if a.get("error"):
+        out.append(f"<p class=warn role=alert>{e(a['error'])}</p>")
+    out.append(f"<pre>{e(a['preview'])}</pre>")
+    if a.get("keeps"):
+        out.append("<p class=note>Approving this also marks the promise as kept.</p>")
+    if a["status"] == "running":
+        return "".join(out) + "</article>"
+    out.append("<div class=actions>")
+    if a["status"] == "waiting":
+        out.append(f"<form method=post action='/agent/approve'><input type=hidden name=id value='{aid}'>"
+                   f"<input type=hidden name=seen value='{e(a['seen'])}'><button class=main>{icon('check')}Approve</button></form>")
+    out.append(f"<form method=post action='/agent/dismiss'><input type=hidden name=id value='{aid}'><button>Dismiss</button></form></div>")
+    fields = ""
+    t = act.tools.TOOLS.get(a["tool"])
+    for k in (t.params if t else a["args"]):
+        v = a["args"].get(k, "")
+        # the line break after <textarea> is dropped by the browser, so a first empty line of the text is not lost
+        box = (f"<textarea name='arg.{e(k)}'>\n{e(v)}</textarea>" if len(v) > 60 or "\n" in v or k in ("text", "body", "message")
+               else f"<input type=text name='arg.{e(k)}' value='{e(v)}'>")
+        fields += f"<label>{e(k)}{box}</label>"
+    word = "Save changes" if a["status"] == "waiting" else "Put it back for approval"
+    out.append(f"<details><summary>Edit</summary><form method=post action='/agent/edit'><input type=hidden name=id value='{aid}'>"
+               f"{fields}<button>{word}</button></form></details></article>")
+    return "".join(out)
+
+
+def waiting_box(items):
+    act.tools.load_all()
+    try:
+        rows = act.actions(("waiting", "running", "unsure", "failed"))
+    except RuntimeError as e:
+        return f"<section id=waiting><h2>Waiting for your OK</h2><p class=warn role=alert>{html.escape(str(e))}</p></section>"
+    by_id = {p["id"]: p for p in items}
+    body = "".join(action_card(a, by_id) for a in rows) or f"<p class=empty>{icon('check')}Nothing is waiting for your OK.</p>"
+    n = f"<span class=n>{len(rows)}</span>" if rows else ""
+    return f"<section id=waiting><h2><span>Waiting for your OK</span>{n}</h2><div class=board>{body}</div></section>"
+
+
+def activity_box():
+    rows = "".join(
+        f"<li><span class=n>{html.escape((r.get('at') or '')[:16].replace('T', ' '))} UTC</span> "
+        f"<b>{html.escape(WORDS.get(r.get('kind'), str(r.get('kind'))))}</b> {html.escape(r.get('summary') or '')}"
+        + (f" <i>({html.escape(r['why'])})</i>" if r.get("why") else "") + "</li>" for r in act.activity(20))
+    return ("<section id=activity><h2>What your agent did</h2><div class=p>"
+            + (f"<ul class=log>{rows}</ul>" if rows else "<p class=note>Nothing yet.</p>") + "</div></section>")
+
+
+def connectors_box():
+    d, out = connectors.listing(wait=False), []
+
+    def row(name, what, on, url):
+        state = "Connected" if on else "Checking, reload in a moment" if on is None else (
+            f"<a href='{html.escape(url or '')}' target=_blank rel=noopener>Connect</a>")
+        out.append(f"<div class=app><span><span class=name>{html.escape(name.replace('_', ' ').title())}</span>"
+                   f"<span class=how>{html.escape(what)}</span></span><span>{state}</span></div>")
+    for b in d["brains"]:
+        row(b["provider"], "A model your agent can think with. One is enough.", b["connected"], b["setup_url"])
+    for c in d["connectors"]:
+        if c["provider"] != "self":
+            row(c["provider"], " ".join(x["about"] + (" (asks first)" if x["kind"] == "write" else "") for x in c["can"]),
+                c["connected"], c["setup_url"])
+    return (f"<section id=connectors><h2>Connectors</h2><details><summary>What your agent can use</summary>"
+            f"<div class=apps>{''.join(out)}</div></details>"
+            "<p class=note>You connect an app on Fly.io. Its key never comes to this Sprite.</p></section>")
+
+
 def page(query=""):
     today = dt.date.today()
     items = ledger.load()
@@ -373,8 +482,10 @@ def page(query=""):
     if query:
         out.append(section(f"Answers for “{html.escape(query)}”", ledger.ask(items, query)[:6], today,
                            "No promise matches that."))
+    out.append(chat_box() + waiting_box(items))
     for key, title, rows, empty in groups:
         out.append(section(title, rows, today, empty, key))
+    out.append(activity_box() + connectors_box())
     out.append(f"<section id=apps><h2>Apps it may read</h2>{status_line(cfg)}"
                "<form class=apps method=post action='/apps'>")
     for k, (label, how, ok) in APPS.items():
@@ -419,12 +530,65 @@ class H(BaseHTTPRequestHandler):
         data = body.encode()
         self.send_response(code)
         self.send_header("Content-Type", "text/html; charset=utf-8")
+        # no other site may show this page in a frame and trick a tap on Approve
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
+        self.send_header("Referrer-Policy", "same-origin")
         if TOKEN:
             self.send_header("Set-Cookie", f"pk={TOKEN}; HttpOnly; SameSite=Strict; Secure; Path=/")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(data)
+
+    def _own_site(self):
+        """Did this POST come from our own page? Browsers say so themselves and a page can't fake these headers. The
+        cookie is SameSite=Strict as well; this also covers a page with no token, behind Fly's own sign-in."""
+        site = self.headers.get("Sec-Fetch-Site")
+        if site:
+            return site in ("same-origin", "none")
+        origin = self.headers.get("Origin")
+        if origin is None:
+            return True  # not a browser: curl, a test
+        hosts = {self.headers.get("Host"), self.headers.get("X-Forwarded-Host")} - {None, ""}
+        return urllib.parse.urlparse(origin).netloc in hosts
+
+    def _agent(self, what, form):
+        """The page's agent buttons. The answer, or what went wrong, is said in the chat box."""
+        from . import api
+        aid, where = form.get("id", [""])[0], "/#agent"
+        try:
+            if what == "ask" and form.get("clear"):
+                CHAT.clear()
+            elif what == "ask":
+                text = form.get("text", [""])[0].replace("\r\n", "\n").strip()
+                history = [{"role": who, "text": t} for who, t in CHAT]
+                CHAT.append(("user", text))
+                CHAT.append(("agent", act.ask(text, history)["text"] or "Done."))
+            elif what == "work":
+                CHAT.append(("agent", act.work_on(aid)["text"] or "Done."))
+            elif what == "approve":
+                where = "/#waiting"
+                a = act.approve(aid, form.get("seen", [""])[0] or None)
+                if a["status"] == "done":
+                    CHAT.append(("agent", "Done: " + act.clip(a["preview"].split("\n")[0]) + (" " + a["link"] if a.get("link") else "")))
+            elif what == "dismiss":
+                where = "/#waiting"
+                act.dismiss(aid)
+            elif what == "edit":
+                where = "/#waiting"
+                # a browser sends line breaks as CR LF; the text must stay as it was
+                act.edit(aid, {k[4:]: v[0].replace("\r\n", "\n") for k, v in form.items() if k.startswith("arg.")})
+            else:
+                return self._send("Not found", 404)
+        except Exception as e:
+            where = "/#agent"
+            known = api.agent_error(e)
+            if not known:
+                print("agent error:", repr(e), file=sys.stderr, flush=True)
+            CHAT.append(("agent", known[1] if known else "Something went wrong on the server. Look at the list below before you try again."))
+        del CHAT[:-CHAT_MAX]
+        self._send("", 303, {"Location": where})
 
     def _api(self):
         """/api/* is the Android app's: it uses its own Bearer token, not the page's ?t= or cookie."""
@@ -460,20 +624,31 @@ class H(BaseHTTPRequestHandler):
             return api.handle(self, "POST")
         if not self._ok():
             return
-        n = int(self.headers.get("Content-Length") or 0)
-        form = urllib.parse.parse_qs(self.rfile.read(n).decode())
+        if not self._own_site():
+            return self._send("This can only be done from the Promise Keeper page itself", 403)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            if not 0 <= n <= 1024 * 1024:
+                return self._send("Too big", 413)
+            form = urllib.parse.parse_qs(self.rfile.read(n).decode(), keep_blank_values=True)
+        except ValueError:
+            return self._send("Bad form", 400)
         u = urllib.parse.urlparse(self.path).path
+        if u.startswith("/agent/"):
+            return self._agent(u[len("/agent/"):], form)
         if u == "/set":
-            items = ledger.load()
-            ledger.set_status(items, form.get("id", [""])[0], form.get("status", ["open"])[0])
-            ledger.save(items)
+            with ledger.LOCK:
+                items = ledger.load()
+                ledger.set_status(items, form.get("id", [""])[0], form.get("status", ["open"])[0])
+                ledger.save(items)
         elif u == "/snooze":
-            items = ledger.load()
-            try:
-                ledger.snooze(items, form.get("id", [""])[0], form.get("to", ["tomorrow"])[0])
-            except ValueError:
-                return self._send("Snooze to tomorrow or monday", 400)
-            ledger.save(items)
+            with ledger.LOCK:
+                items = ledger.load()
+                try:
+                    ledger.snooze(items, form.get("id", [""])[0], form.get("to", ["tomorrow"])[0])
+                except ValueError:
+                    return self._send("Snooze to tomorrow or monday", 400)
+                ledger.save(items)
         elif u == "/apps":
             cfg = config.load()
             for k, (_, _, ok) in APPS.items():

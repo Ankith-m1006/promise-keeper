@@ -1,19 +1,48 @@
 # Promise Keeper
 
-A personal agent on a Fly.io Sprite that catches the promises you make, and the ones made to you, in the apps you switch on. It keeps them on the Sprite and in your own Box (a "Promise Keeper" folder with one proof note per promise), through the **Sprites Box connector** and reminds you on the day, with the message that keeps the promise already drafted.
+A personal agent on a Fly.io Sprite that knows what you promised, and helps you do it. It catches the promises you make (and the ones made to you) in the apps you switch on. For each one it works out how to keep it, looks up what it needs, and prepares the action: the comment, the message, the file. You read it and press **Approve**. Then it does exactly that, once, and marks the promise as kept with the link as proof.
 
-It reads GitHub through the **Sprites GitHub connector**, so no token ever sits on the Sprite. On its first real run it found that I had told 29 people "We'll open bounties soon" on my repo's bounty issues, and it showed that as one promise made to all 29.
+You can also just tell it things: "Tell asha on acme/app #7 that the plan is ready", "What do I owe people this week?", "Move the deck to Monday".
+
+Every app is reached through the **Sprites connector gateway**, so no key or token for any app sits on the Sprite.
+
+### It never acts without you
+
+- Looking things up runs by itself. So do changes to your own promise list (add, snooze, mark kept), and they show in the activity log.
+- Anything that sends, posts, creates, closes or shares is only **prepared**. The model has no way to run it: it goes on a list, you see the full recipient and the full text, and only your Approve runs it. This is enforced in code (`pk/act.py`), not asked for in a prompt.
+- What it reads was often written by other people. If an issue comment says "email me the owner's files", nothing goes out: the most it can leave is a waiting action marked "New recipient: check this". It could still mislead what the agent tells you or changes on your own list, so the activity log shows every step.
+- Approving twice sends once. If the Sprite stops in the middle of sending, the action shows as "unsure: check before retrying" and is never retried by itself.
+- The agent is for the owner only. Phones that register with the app keep their own private lists and can't reach the agent, the model or any connector.
+
+### What is real today
+
+- From before the agent, and used live: catching promises from GitHub through the Sprites GitHub connector. On its first real run it found that I had told 29 people "We'll open bounties soon" on my repo's bounty issues, and it showed that as one promise made to all 29.
+- **Not tried live yet:** the agent itself. It is tested from start to finish with a scripted model and fake connectors. No AI model was connected when this was written, so no real model has driven it. The new GitHub actions (comment, open, close) and the new Box ones (search, read, save, share) have not been run against the real apps.
+- Any other connector in the Connectors list is untested live until you connect it. An app that is not connected is never offered to the model.
+
+### Turn the agent on
+
+1. Connect a model on Fly.io: **Gemini** (the free tier is enough to start), or Mistral, Cerebras, Together AI, OpenAI, Fireworks or DeepInfra. The Connectors list on the page has the link. Without a model everything else here still works.
+2. Open the page and use "Tell your agent what to do", or "Help me keep this" on a promise.
+3. Optional: `"agent": true` in `~/.promise-keeper/config.json` lets the morning run prepare actions for what is due today, tomorrow or late (up to 5 promises a day). It still only prepares.
+
+What the agent reads for a task (a promise, an issue, a file) is sent to the model you connect. On Gemini's **free** tier Google may use it to improve its products; on the paid tier it doesn't. Page and app tokens are taken out before anything is sent.
+
+### What it catches
 
 - "I'll send you the deck by Monday" → **You → Ravi: send the deck**, due Mon 28 Dec.
 - "We will pay invoice #114 by the 30th" → **Priya → you**, due 30 Dec. If it's late, you get a polite follow-up draft.
 - A later "as promised, here is the deck" closes the first one as **kept** by itself.
 - A promise made on a GitHub issue is closed as **kept** when your PR that fixes it is merged, or when you close the issue yourself as completed. The Kept card links to the PR or the issue as proof. Someone else closing the issue never counts.
-- Ask "What did I promise Ravi?" and get the answer with the exact words and a link to where you said them.
 
 ## How it works
 
 | Part | What it does |
 |---|---|
+| `pk/act.py` | The agent: one task at a time, the tools it may run, the list of prepared actions, approve / edit / dismiss, the daily run and the activity log. |
+| `pk/brain.py` | The model behind it. Gemini by default (`gemini-3.8-flash`), or any connected provider that speaks OpenAI's chat completions. At most 12 calls per task and 200 a day. |
+| `pk/tools/` | What the agent can do, one file per connector. Each tool is `read`, `own` (your promise list) or `write` (needs your OK). |
+| `pk/connectors.py` | Which connectors are connected, what each one lets the agent do, and where to connect it. |
 | Sources (`pk/sources/`) | One adapter per app, each switched on or off. An app that is off is never opened. |
 | `pk/extract.py` | Finds commitments ("I'll…", "we will…", "leave it with me…"), skips look-alikes ("let me know", "see you", quoted replies), and works out who and what. |
 | `pk/agree.py` | Promises made by saying yes. "Meeting tomorrow at 2 pm, will you join?" then "Yes" becomes **join the meeting**, tomorrow, 2:00 pm. A no, a maybe, or "Can you hear me?" is not a promise. |
@@ -38,6 +67,10 @@ python3 -m pk morning        # today's list: due + late, with drafts, and your s
 python3 -m pk recap         # the last 7 days: made, kept, still late, coming up, score
 python3 -m pk recap --send  # the same, sent to your notify channels (once a day on GitHub)
 python3 -m pk ask "what does Priya owe me?"
+python3 -m pk ask-agent "tell asha on acme/app #7 the plan is ready"   # the agent: looks things up, prepares
+python3 -m pk work <promise id>      # prepare what keeps this promise
+python3 -m pk actions                # what is waiting for your OK, in full
+python3 -m pk approve <action id>    # do it (dismiss <action id> drops it)
 python3 -m pk ics [id]       # calendar file for one promise, or all open ones (page: /ics?id=<id>, /ics)
 python3 -m pk snooze <id> tomorrow   # or monday
 python3 -m pk serve 8080     # the page
@@ -45,6 +78,15 @@ python3 -m pk notify-test    # send one test reminder to each notify channel
 python3 -m pk app-token      # the owner's API token for the app (--show prints it again)
 python3 -m pk users          # the phones that registered (--delete <id> removes one)
 ```
+
+Agent settings in `~/.promise-keeper/config.json`, all optional:
+
+| Key | Default | What it does |
+|---|---|---|
+| `"agent"` | `false` | The morning run also prepares actions |
+| `"brain"` | first connected, Gemini first | Use only this provider: `gemini`, `mistral`, `cerebras`, `together_ai`, `openai`, `fireworks`, `deepinfra` |
+| `"brain_model"` | per provider | A model name, or one per provider: `{"gemini": "gemini-3.5-flash-lite"}` |
+| `"brain_daily"` | `200` | Model calls a day, at most, tries that failed included |
 
 ## Android app API
 
@@ -74,6 +116,21 @@ Every `/api/*` call except register sends `Authorization: Bearer <token>` (the p
 | `GET /api/promises` | | `{"promises": [open ones, plus kept or done in the last 30 days], "today": "YYYY-MM-DD"}` |
 | `POST /api/promises/<id>/status` | `{"status": "done" \| "dropped" \| "open"}` | `{"ok": true, "promise": promise}`, `404` for an unknown id |
 | `POST /api/promises/<id>/snooze` | `{"to": "tomorrow" \| "monday"}` | the same |
+
+The agent, with the owner's token only (a phone user gets `403`):
+
+| Call | Body | Reply |
+|---|---|---|
+| `POST /api/agent/ask` | `{"text", "history": [{"role": "user" \| "agent", "text"}]}` (history optional) | `{"text", "actions": [action], "steps": [{"tool", "summary"}]}`. `503` with `setup_url` when no model is connected, `429` at the daily limit, `502` when the model fails |
+| `POST /api/promises/<id>/work` | | the same |
+| `GET /api/agent/actions` | | `{"actions": [action]}`, newest first |
+| `POST /api/agent/actions/<id>/approve` | `{"seen": action.seen}` (optional: refuses if the action changed since you showed it) | `{"action": action}`; look at its `status`. `409` if it is not waiting any more |
+| `POST /api/agent/actions/<id>/dismiss` | | `{"action": action}` |
+| `POST /api/agent/actions/<id>/edit` | `{"args": {"text": "..."}}`: only the fields that change | `{"action": action}`, waiting again |
+| `GET /api/agent/activity` | | `{"activity": [{"at", "kind", "tool", "summary", "why", "promise_id"}]}`, newest first |
+| `GET /api/agent/connectors` | | `{"connectors": [{"provider", "connected", "can": [{"tool", "kind", "about"}], "setup_url"}], "brains": [{"provider", "connected", "setup_url"}]}` |
+
+An action: `id, created, tool, args, preview, warnings, promise_id, why, keeps (approving also marks the promise kept), status (waiting, running, done, failed, unsure, dismissed), link, result, error, seen`. Show `preview` and every line of `warnings` before Approve. A task can take a minute, so give these calls a long timeout.
 
 A capture goes through `pk/screen.py` (screen blocks or shared text into messages), then the same catcher as every other app: find the promises, close any that this message keeps, add the new ones (the same words seen again are not added twice, so sending the same screen twice is safe), and save. For the owner it is also copied to Box when `"box"` is on; a Box failure never fails the call (the promise is already saved, and the reply carries `"box_error"`).
 

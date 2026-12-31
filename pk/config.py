@@ -9,6 +9,8 @@ DEFAULT = {
     "box": False,
     "last_scan": None,
     "lookback_days": 7,
+    "agent": False,  # true: the morning run also prepares actions for promises that are due
+    "brain_daily": 200,  # model calls a day, at most
 }
 
 

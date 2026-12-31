@@ -9,25 +9,24 @@ import json
 import os
 import re
 import sys
-import threading
 import urllib.parse
 
-from . import box, config, ledger, users
+from . import act, box, brain, config, connectors, ledger, users
 from . import agree
 from .extract import find_promises
 
 MAX_BODY = 2 * 1024 * 1024
 _DRAIN_LIMIT = 16 * 1024 * 1024  # an oversized body up to this is read and thrown away so the 413 reaches the app
 KEPT_DAYS = 30
-LOCK = threading.Lock()  # the server is threaded: one ledger load-change-save at a time (any caller's)
+LOCK = ledger.LOCK  # the server is threaded: one ledger load-change-save at a time (any caller's)
 FIELDS = ("id", "direction", "person", "who", "what", "quote", "due", "due_words", "due_time", "status", "source", "subject",
           "link", "sent", "app_label", "closed")
 
 
 class Error(Exception):
-    def __init__(self, code, message):
+    def __init__(self, code, message, **more):
         super().__init__(message)
-        self.code, self.message = code, message
+        self.code, self.message, self.more = code, message, more
 
 
 def app_token():
@@ -197,6 +196,58 @@ def snooze(store, pid, body):
     return {"ok": True, "promise": out(p)}
 
 
+def agent_error(e):
+    """The agent's own errors, as (code, message) for the app and the page. None: not one of them."""
+    for kind, code in ((act.NotOwner, 403), (act.NotFound, 404), (act.Conflict, 409), (brain.NoBrain, 503), (brain.Cap, 429),
+                       (brain.BrainError, 502), (ValueError, 400)):
+        if isinstance(e, kind):
+            return code, str(e)
+    return None
+
+
+def agent_route(parts):
+    return parts[:1] == ["agent"] or (len(parts) == 3 and parts[0] == "promises" and parts[2] == "work")
+
+
+def agent_call(h, method, parts, store):
+    """/api/agent/* and /api/promises/<id>/work. The first line is the lock: the agent, the model and every connector
+    belong to the owner, so a phone user's request ends here, before anything is read."""
+    if not store.owner:
+        raise Error(403, "the agent is only for the owner of this Sprite")
+    try:
+        if method == "GET" and parts == ["agent", "actions"]:
+            return {"actions": act.actions()}
+        if method == "GET" and parts == ["agent", "activity"]:
+            return {"activity": act.activity()}
+        if method == "GET" and parts == ["agent", "connectors"]:
+            return connectors.listing()
+        if method == "POST" and parts == ["agent", "ask"]:
+            body = _read_json(h)
+            if not isinstance(body.get("text"), str) or not body["text"].strip():
+                raise Error(400, "text is missing")
+            if not isinstance(body.get("history") or [], list):
+                raise Error(400, "history must be a list")
+            return act.ask(body["text"], body.get("history"), store)
+        if method == "POST" and parts[0] == "promises":
+            return act.work_on(parts[1], store)
+        if method == "POST" and len(parts) == 4 and parts[1] == "actions" and parts[3] in ("approve", "dismiss", "edit"):
+            body = _read_json(h, allow_empty=parts[3] != "edit")
+            if parts[3] == "approve":
+                return {"action": act.approve(parts[2], body.get("seen"), store)}
+            if parts[3] == "dismiss":
+                return {"action": act.dismiss(parts[2], store)}
+            return {"action": act.edit(parts[2], body.get("args"), store)}
+    except Error:
+        raise
+    except Exception as e:
+        known = agent_error(e)
+        if not known:
+            raise
+        more = {"setup_url": e.link} if isinstance(e, brain.NoBrain) else {}
+        raise Error(*known, **more)
+    raise Error(404, "no such API route")
+
+
 def _read_json(h, allow_empty=False):
     try:
         n = int(h.headers.get("Content-Length") or 0)
@@ -232,6 +283,8 @@ def handle(h, method):
         if method == "POST" and parts == ["register"]:
             return register(h)
         store = check_auth(h.headers.get("Authorization"))
+        if agent_route(parts):
+            return send(h, 200, agent_call(h, method, parts, store))
         if parts == ["me"] and method in ("GET", "DELETE"):
             return send(h, 200, me(store) if method == "GET" else delete_me(store))
         if method == "GET" and parts == ["promises"]:
@@ -251,7 +304,7 @@ def handle(h, method):
             return send(h, 200, fn(store, parts[1], body))
         raise Error(404, "no such API route")
     except Error as e:
-        send(h, e.code, {"error": e.message})
+        send(h, e.code, dict({"error": e.message}, **e.more))
     except users.Gone:  # the account was deleted while this request was on its way
         send(h, 401, {"error": "wrong token"})
     except Exception as e:  # the app always gets JSON back

@@ -12,12 +12,14 @@ A module looks like this (pk/tools/slack.py):
         r = gateway.request("slack", "POST", "/api/chat.postMessage", {"channel": channel, "text": text})
         return {"ok": r.get("ok"), "link": ...}
 
-kind "read" looks something up and may run on its own. kind "write" changes something outside this Sprite (sends,
+kind "read" looks something up and may run on its own. kind "own" changes only the owner's own promise list on this
+Sprite; it also runs on its own, and shows in the activity log. kind "write" changes something outside this Sprite (sends,
 posts, creates, deletes): it never runs until the owner approves that exact call, with those exact arguments.
 A tool is offered to the model only while its connector is connected.
 """
 import importlib
 import pkgutil
+from concurrent.futures import ThreadPoolExecutor
 
 from .. import gateway
 
@@ -26,8 +28,10 @@ TOOLS = {}
 
 class Tool:
     def __init__(self, fn, provider, kind, about, params, optional, preview):
-        if kind not in ("read", "write"):
-            raise ValueError(f"{fn.__name__}: kind must be read or write")
+        if kind not in ("read", "own", "write"):
+            raise ValueError(f"{fn.__name__}: kind must be read, own or write")
+        if kind == "own" and provider != "self":
+            raise ValueError(f"{fn.__name__}: only the promise list itself is \"own\"; anything outside is a write")
         if kind == "write" and preview is None:
             raise ValueError(f"{fn.__name__}: a write tool needs a preview, so the owner sees what they approve")
         self.name, self.fn, self.provider, self.kind = fn.__name__, fn, provider, kind
@@ -75,8 +79,15 @@ def connected(provider):
         return False
 
 
+def connected_all(providers):
+    """{provider: connected}, asked side by side: each question is a slow command on the Sprite."""
+    providers = sorted(providers)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        return dict(zip(providers, pool.map(connected, providers)))
+
+
 def available():
     """The tools whose connector is connected right now."""
     load_all()
-    up = {p: connected(p) for p in {t.provider for t in TOOLS.values()}}
+    up = connected_all({t.provider for t in TOOLS.values()})
     return {n: t for n, t in TOOLS.items() if up[t.provider]}

@@ -1,13 +1,56 @@
 """python3 -m pk scan | morning | recap [--send] | notify-test | serve [port] | ask "what did I promise Ravi?" | on <app> | off <app>
-              | ics [id] | snooze <id> tomorrow|monday | app-token [--show] | users [--delete <id>]"""
+              | ics [id] | snooze <id> tomorrow|monday
+              | ask-agent "tell Rahul I'll be 10 minutes late" | work <promise id> | actions | approve <action id>
+              | dismiss <action id> | app-token [--show] | users [--delete <id>]"""
+import re
 import sys
 
-from . import agent, config, ledger, remind
+from . import act, agent, brain, config, ledger, remind
 
 
 def _nowhere():
     on = config.load().get("notify") or []
     return f"nothing to send today (reminders go to: {', '.join(on)})" if on else "nowhere (no reminder channel switched on)"
+
+
+def _plain(text):
+    """Text for the terminal: no control characters, so a prepared message can't repaint what you are approving."""
+    return re.sub("[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]", "?", str(text or ""))
+
+
+def show_action(a):
+    print(f"\n[{a['id']}] {a['status']}" + (f": {_plain(a['why'])}" if a.get("why") else ""))
+    print("  " + _plain(a["preview"]).replace("\n", "\n  "))
+    for w in a.get("warnings") or []:
+        print("  !! " + _plain(w))
+    if a.get("keeps"):
+        print("  Approving this also marks promise", a["promise_id"], "as kept.")
+    for k in ("error", "link"):
+        if a.get(k):
+            print(f"  {k}: {_plain(a[k])}")
+
+
+def agent_cmd(cmd, args):
+    if cmd == "actions":
+        rows = act.actions(("waiting", "running", "unsure", "failed"))
+        for a in rows:
+            show_action(a)
+        print(f"{len(rows)} action(s)." + (" Approve one with: python3 -m pk approve <id>" if rows else ""))
+        return 0
+    if not args:
+        print("usage: python3 -m pk", cmd, '"what to do"' if cmd == "ask-agent" else "<id>")
+        return 1
+    if cmd in ("approve", "dismiss"):
+        a = act.approve(args[0]) if cmd == "approve" else act.dismiss(args[0])
+        show_action(a)
+        return 0 if a["status"] in ("done", "dismissed") else 1
+    r = act.ask(" ".join(args)) if cmd == "ask-agent" else act.work_on(args[0])
+    for s in r["steps"]:
+        print("-", _plain(s["summary"]))
+    print(_plain(r["text"]))
+    for a in r["actions"]:
+        show_action(a)
+    return 0
 
 
 def main(argv):
@@ -103,6 +146,12 @@ def main(argv):
             print(f"{u['id']}  created {u.get('created')}  last seen {u.get('last_seen')}  {n} promise(s)"
                   f"  {u.get('device') or ''} {u.get('app_version') or ''}".rstrip())
         print(f"{len(rows)} user(s).")
+    elif cmd in ("ask-agent", "work", "actions", "approve", "dismiss"):
+        try:
+            return agent_cmd(cmd, argv[2:])
+        except (act.NotFound, act.Conflict, brain.BrainError, ValueError) as e:
+            print(e)
+            return 1
     elif cmd == "serve":
         from . import web
         web.serve(int(argv[2]) if len(argv) > 2 else 8080)
