@@ -27,6 +27,7 @@ class Dates(unittest.TestCase):
         self.check("on 5 Jan", dt.date(2027, 1, 5))
         self.check("Jan 5th", dt.date(2027, 1, 5))
         self.check("by the 30th", dt.date(2026, 12, 30))
+        self.check("on the 30th", dt.date(2026, 12, 30))
         self.check("on Sunday", dt.date(2027, 1, 3))
         self.check("next Sunday", dt.date(2027, 1, 3))
         self.check("nothing here", None)
