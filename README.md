@@ -42,16 +42,16 @@ python3 -m pk serve 8080     # the page
 python3 -m pk notify-test    # send one test reminder to each notify channel
 ```
 
-## Reminders on your phone
+## The daily list
 
-The morning list can go to your phone through the **GitHub app**, using the same GitHub connector (no new key). Put this in `~/.promise-keeper/config.json`:
+The morning list is posted to a GitHub issue, using the same GitHub connector (no new key). Put this in `~/.promise-keeper/config.json`:
 
 ```
 "notify": ["github"],
 "github_inbox_repo": "Ankith-m1006/promise-keeper"
 ```
 
-Promise Keeper keeps one open issue, **Promise Keeper: today's list**, in that repo (it opens it the first time, as you). Each morning it adds a comment with what is due today and what is late, with links. Nothing due or late means no comment, and it never comments twice on the same date. Install the GitHub app, sign in, and turn on push notifications: you are subscribed to the issue because you opened it. Run `python3 -m pk notify-test` once to check it arrives. If `github_inbox_repo` is missing, that channel prints a clear error and the other channels still run.
+Promise Keeper keeps one open issue, **Promise Keeper: today's list**, in that repo (it opens it the first time, as you). Each morning it adds a comment with what is due today and what is late, with links. Nothing due or late means no comment, and it never comments twice on the same date. The comment is posted with your own GitHub account, and GitHub doesn't notify you about your own comments, so this is a daily log you check, not a push notification. For an alarm on your phone, use **Add to calendar** on any promise: the event rings at 09:00 on the due day. Run `python3 -m pk notify-test` once to check the comment lands. If `github_inbox_repo` is missing, that channel prints a clear error and the other channels still run.
 
 `python3 -m pk recap --send` posts the weekly recap to the same channels. On GitHub it has its own once-a-day date (`github_recap_last`), so a recap and that day's morning list never block each other.
 
