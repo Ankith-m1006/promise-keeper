@@ -94,7 +94,7 @@ def github_inbox(text, cfg, day, force=False, guard="github_inbox_last"):
     if not issue:
         issue = gateway.request("github", "POST", f"/repos/{repo}/issues", {
             "title": INBOX_TITLE, "body": "Promise Keeper posts the day's due and late promises here as a comment "
-                                          "each morning. Keep this issue open and watched to get them on your phone."})
+                                          "each morning: a daily log of what is due. For an alarm on your phone, use Add to calendar on each promise."})
     body = re.sub(r"(^|[^\w])@(?=\w)", r"\1", f"{day.isoformat()}\n\n{text}")  # no @mentions
     gateway.request("github", "POST", f"/repos/{repo}/issues/{issue['number']}/comments", {"body": body[:60000]})
     if not force:
