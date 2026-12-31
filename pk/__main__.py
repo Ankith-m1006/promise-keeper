@@ -5,6 +5,11 @@ import sys
 from . import agent, config, ledger, remind
 
 
+def _nowhere():
+    on = config.load().get("notify") or []
+    return f"nothing to send today (reminders go to: {', '.join(on)})" if on else "nowhere (no reminder channel switched on)"
+
+
 def main(argv):
     cmd = argv[1] if len(argv) > 1 else "help"
     if cmd == "scan":
@@ -15,16 +20,16 @@ def main(argv):
     elif cmd == "morning":
         text, sent = agent.morning()
         print(text)
-        print("sent to:", ", ".join(sent) or "nowhere (no notify channel on)")
+        print("sent to:", ", ".join(sent) or _nowhere())
     elif cmd == "recap":
         send = "--send" in argv[2:]
         text, sent = agent.recap(send=send)
         print(text)
         if send:
-            print("sent to:", ", ".join(sent) or "nowhere (no notify channel on)")
+            print("sent to:", ", ".join(sent) or _nowhere())
     elif cmd == "notify-test":
         sent = remind.notify("Promise Keeper test: reminders reach you here.", config.load(), force=True)
-        print("sent to:", ", ".join(sent) or "nowhere (no notify channel on)")
+        print("sent to:", ", ".join(sent) or _nowhere())
     elif cmd == "ask":
         for p in ledger.ask(ledger.load(), " ".join(argv[2:]))[:5]:
             print(f"- [{p['status']}] {p['person']}: {p['what']} (said {p['sent']}: \"{p['quote']}\") {p.get('link', '')}")
