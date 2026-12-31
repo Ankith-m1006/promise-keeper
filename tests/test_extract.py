@@ -87,3 +87,17 @@ class GroupAndVagueTest(unittest.TestCase):
         self.assertEqual(len(items), 1)
         self.assertEqual(len(added), 1)
         self.assertEqual(ledger.who(items[0]), "user0 and 4 others")
+
+
+class KeptMatchTest(unittest.TestCase):
+    def test_kept_comment_closes_only_the_promise_it_delivers(self):
+        from pk import ledger
+        base = {"direction": "mine", "status": "open", "person": "everyone on promise-keeper#2", "sent": "2026-12-30"}
+        demo = dict(base, id="a", what="post the demo video link here by Friday")
+        readme = dict(base, id="b", what="add the phone setup steps to the README by tomorrow", sent="2026-12-31")
+        msg = {"mine": True, "to": "everyone on promise-keeper#2", "date": "2026-12-31",
+               "subject": "Ankith-m1006/promise-keeper#2 Demo video for Hack-mas",
+               "text": "As promised, the phone setup steps are in the README now.", "link": "x"}
+        closed = ledger.close_kept([demo, readme], msg)
+        self.assertEqual([p["id"] for p in closed], ["b"])
+        self.assertEqual(demo["status"], "open")

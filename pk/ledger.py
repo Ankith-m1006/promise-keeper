@@ -106,11 +106,13 @@ def close_kept(items, msg):
         return []
     from .extract import _name
     to = _name(msg.get("to")).lower()
-    body = _words(msg.get("text", "") + " " + msg.get("subject", ""))
+    # only the message's own words count: the thread title is shared by every promise in that thread
+    body = _words(msg.get("text", ""))
     closed = []
     for p in items:
+        want = _words(p["what"])
         if p["status"] == "open" and p["direction"] == "mine" and p["person"].lower() == to \
-                and p["sent"] <= str(msg.get("date", ""))[:10] and _words(p["what"]) & body:
+                and p["sent"] <= str(msg.get("date", ""))[:10] and len(want & body) >= min(2, len(want)):
             p["status"], p["closed"], p["kept_link"] = "kept", str(msg.get("date", ""))[:10], msg.get("link", "")
             closed.append(p)
     return closed
