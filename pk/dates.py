@@ -54,7 +54,7 @@ def parse_due(text, sent):
          lambda m: _month_day(sent, MONTHS.index(m.group(1)[:3]) + 1, int(m.group(2)))),
         (r"\b(?:next )?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b",
          lambda m: _next_weekday(sent, DAYS.index(m.group(1)), allow_today=False)),  # said on a Sunday, "Sunday" means next one
-        (r"\bby the (\d{1,2})(?:st|nd|rd|th)\b", lambda m: _by_the(sent, int(m.group(1)))),
+        (r"\b(?:by|on) the (\d{1,2})(?:st|nd|rd|th)\b", lambda m: _by_the(sent, int(m.group(1)))),
     ]
     for pat, fn in rules:
         m = re.search(pat, t)
