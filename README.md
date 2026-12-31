@@ -23,6 +23,7 @@ It reads GitHub through the **Sprites GitHub connector**, so no token ever sits 
 | `pk/ical.py` | Add to calendar: a `.ics` file per promise with a date (all-day on the due day, the exact words and link in the notes, an alarm at 09:00), plus one feed of every open promise. |
 | Snooze (`pk/ledger.py`) | Moves a due date to tomorrow or next Monday. The old date is kept, and the page says "snoozed to Mon 4 Jan". |
 | `pk/stats.py` | The promise score ("You kept 7 of 9 promises (5 on time)", and how many others kept theirs) and the weekly recap. Only promises that came due or were closed are scored; a promise with no date counts as kept or not, never as on time or late; one promise made to many people counts once. |
+| `pk/api.py` | The Android app's JSON API (`/api/*`, Bearer token): a phone screen or shared text in, promises out. See below. |
 | `pk/web.py` | The page on the Sprite's URL: a score strip ("Kept 7 of 9 · 5 on time"), due today, late, both directions, kept, ask, and the app switches. |
 
 Every call to an app goes through the **Sprites connector gateway** (`http://sprite.internal/v1/gateway/...`). The keys never sit on the Sprite.
@@ -40,7 +41,35 @@ python3 -m pk ics [id]       # calendar file for one promise, or all open ones (
 python3 -m pk snooze <id> tomorrow   # or monday
 python3 -m pk serve 8080     # the page
 python3 -m pk notify-test    # send one test reminder to each notify channel
+python3 -m pk app-token      # the Android app's API token (--show prints it again)
 ```
+
+## Android app API
+
+A small JSON API so the Android app can send what is on the phone screen (or text shared to it) and get the promises back. Code: `pk/api.py`, served by `python3 -m pk serve` next to the page.
+
+Make the app's token once on the Sprite, and paste it into the app:
+
+```
+python3 -m pk app-token          # makes a new one (replaces any old one), saves it to config, prints it once
+python3 -m pk app-token --show   # prints the current one
+```
+
+`PK_APP_TOKEN` in the environment wins over the saved one. With no token set, every `/api/*` call is refused.
+
+Every `/api/*` call sends `Authorization: Bearer <token>` (the page's `?t=` link and cookie do not open the API, and the API never sets the page cookie). A missing or wrong token gives `401 {"error": "..."}`. Bodies are JSON, at most 2 MB (`413` over), and bad JSON gives `400`. Every reply is `Content-Type: application/json; charset=utf-8`, errors as `{"error": "..."}`.
+
+| Call | Body | Reply |
+|---|---|---|
+| `POST /api/capture` | `{"app": "com.whatsapp", "app_label": "WhatsApp", "width": 1080, "height": 2400, "captured_at": "2026-12-31T10:00:00+05:30", "blocks": [{"text", "left", "top", "right", "bottom"}]}` | `{"found": [promise], "new": n, "already_had": m, "kept": [promise]}` |
+| `POST /api/text` | `{"text", "app", "app_label", "shared_at"}` | the same as capture |
+| `GET /api/promises` | | `{"promises": [open ones, plus kept or done in the last 30 days], "today": "YYYY-MM-DD"}` |
+| `POST /api/promises/<id>/status` | `{"status": "done" \| "dropped" \| "open"}` | `{"ok": true, "promise": promise}`, `404` for an unknown id |
+| `POST /api/promises/<id>/snooze` | `{"to": "tomorrow" \| "monday"}` | the same |
+
+A capture goes through `pk/screen.py` (screen blocks or shared text into messages), then the same catcher as every other app: find the promises, close any that this message keeps, add the new ones (the same words seen again are not added twice, so sending the same screen twice is safe), save, and copy to Box when `"box"` is on. A Box failure never fails the call: the promise is already saved, and the reply carries `"box_error"`.
+
+A promise in a reply: `id, direction ("mine" or "to_me"), person, who ("Ravi and 2 others"), what, quote, due (YYYY-MM-DD or null), due_words, status (open, kept, done, dropped), source ("screen" or "share"), subject, link, sent`, plus `app_label` and `closed`. On the page, a card caught on the phone shows the app's name (e.g. "WhatsApp") as its tag.
 
 ## The daily list
 

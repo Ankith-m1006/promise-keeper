@@ -1,5 +1,5 @@
 """python3 -m pk scan | morning | recap [--send] | notify-test | serve [port] | ask "what did I promise Ravi?" | on <app> | off <app>
-              | ics [id] | snooze <id> tomorrow|monday"""
+              | ics [id] | snooze <id> tomorrow|monday | app-token [--show]"""
 import sys
 
 from . import agent, config, ledger, remind
@@ -64,6 +64,26 @@ def main(argv):
             return 1
         ledger.save(items)
         print(f"{p['what']}: {p['due_words']} (was {p['snoozed_from'] or 'no date'})")
+    elif cmd == "app-token":
+        import os
+        import secrets
+        cfg = config.load()
+        if "--show" in argv[2:]:
+            tok = os.environ.get("PK_APP_TOKEN") or cfg.get("app_token")
+            if not tok:
+                print("No app token yet. Make one with: python3 -m pk app-token")
+                return 1
+            print(tok)
+            return 0
+        if cfg.get("app_token"):
+            print("Replacing the old app token: the app must be given the new one.")
+        cfg["app_token"] = secrets.token_urlsafe(32)
+        config.save(cfg)
+        os.chmod(ledger.path("config.json"), 0o600)  # the token sits in here: owner only
+        print(cfg["app_token"])
+        print("Put this in the Android app. It is shown once (python3 -m pk app-token --show prints it again).")
+        if os.environ.get("PK_APP_TOKEN"):
+            print("Note: PK_APP_TOKEN is set in the environment and wins over this one.")
     elif cmd == "serve":
         from . import web
         web.serve(int(argv[2]) if len(argv) > 2 else 8080)

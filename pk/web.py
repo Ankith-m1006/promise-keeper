@@ -246,6 +246,8 @@ def card(p, today):
     else:
         state = f"<span class=date>{icon('calendar', 14)}Due {html.escape(due) if due else 'no date given'}</span>"
     link = f"<a href='{html.escape(p['link'])}' target=_blank rel=noopener>where it was said</a>" if p.get("link") else ""
+    # caught on the phone (a screen capture or a share): the tag names the app it was in, e.g. "WhatsApp"
+    tag = p.get("app_label") if p.get("source") in ("screen", "share") and p.get("app_label") else p.get("source")
     actions = ""
     if p["status"] == "open":
         actions = (f"<form class=actions method=post action='/set'><input type=hidden name=id value='{html.escape(p['id'])}'>"
@@ -262,7 +264,7 @@ def card(p, today):
         controls = f"<div class=buttons>{controls}</div>"
     return (f"<article class=p><div class=top>{who}{state}</div>"
             f"<h3 class=what>{html.escape(p['what'])}</h3>"
-            f"<q>{html.escape(p['quote'])}</q><div class=meta><span class=tag>{html.escape(p['source'] or '')}</span>"
+            f"<q>{html.escape(p['quote'])}</q><div class=meta><span class=tag>{html.escape(tag or '')}</span>"
             f"<span>said {html.escape(p['sent'])}</span>{link}</div>{controls}</article>")
 
 
@@ -409,7 +411,15 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _api(self):
+        """/api/* is the Android app's: it uses its own Bearer token, not the page's ?t= or cookie."""
+        path = urllib.parse.urlparse(self.path).path
+        return path == "/api" or path.startswith("/api/")
+
     def do_GET(self):
+        if self._api():
+            from . import api
+            return api.handle(self, "GET")
         if not self._ok():
             return
         u = urllib.parse.urlparse(self.path)
@@ -430,6 +440,9 @@ class H(BaseHTTPRequestHandler):
         self._send(page(q))
 
     def do_POST(self):
+        if self._api():
+            from . import api
+            return api.handle(self, "POST")
         if not self._ok():
             return
         n = int(self.headers.get("Content-Length") or 0)

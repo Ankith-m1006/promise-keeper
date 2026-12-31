@@ -1,0 +1,216 @@
+"""The JSON API for the Android app: it sends what is on the phone screen (or text shared to it) and gets the
+promises back. Every /api/* route needs "Authorization: Bearer <app token>" (python3 -m pk app-token)."""
+import datetime as dt
+import hmac
+import importlib
+import json
+import os
+import re
+import sys
+import threading
+import urllib.parse
+
+from . import box, config, ledger
+from .extract import find_promises
+
+MAX_BODY = 2 * 1024 * 1024
+_DRAIN_LIMIT = 16 * 1024 * 1024  # an oversized body up to this is read and thrown away so the 413 reaches the app
+KEPT_DAYS = 30
+LOCK = threading.Lock()  # the server is threaded: one ledger load-change-save at a time
+FIELDS = ("id", "direction", "person", "who", "what", "quote", "due", "due_words", "status", "source", "subject",
+          "link", "sent", "app_label", "closed")
+
+
+class Error(Exception):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code, self.message = code, message
+
+
+def app_token():
+    """The env PK_APP_TOKEN wins; otherwise config "app_token". Empty means the API is shut."""
+    return os.environ.get("PK_APP_TOKEN") or config.load().get("app_token") or ""
+
+
+def check_auth(header):
+    want = app_token()
+    if not want:
+        raise Error(401, "no app token is set on the Sprite: run python3 -m pk app-token")
+    m = re.match(r"^Bearer\s+(\S+)\s*$", header or "")
+    if not m:
+        raise Error(401, "missing Authorization: Bearer <token>")
+    if not hmac.compare_digest(m.group(1).encode(), want.encode()):
+        raise Error(401, "wrong token")
+
+
+def out(p):
+    """A promise as the app sees it."""
+    d = {k: p.get(k) for k in FIELDS}
+    d["who"] = ledger.who(p)
+    return d
+
+
+def _screen():
+    try:
+        return importlib.import_module("pk.screen")
+    except ImportError:
+        raise Error(503, "the screen reader (pk/screen.py) is not installed on this Sprite")
+
+
+def _resolve(items, p):
+    """The ledger's own copy of a promise just found: same id, same person and words, or the open twin it joined."""
+    for q in items:
+        if q["id"] == p["id"]:
+            return q
+    for q in items:
+        if q["person"].lower() == p["person"].lower() and q["what"].lower() == p["what"].lower():
+            return q
+    for q in items:
+        if q["status"] == "open" and q["direction"] == p["direction"] and q["what"].lower() == p["what"].lower() \
+                and q.get("quote", "").lower() == p.get("quote", "").lower():
+            return q
+    return p
+
+
+def run(payload):
+    """screen.messages -> find_promises -> close_kept -> add, per message; then save and copy to Box."""
+    try:
+        msgs = _screen().messages(payload)
+    except Error:
+        raise
+    except ValueError as e:
+        raise Error(400, f"could not read that: {e}"[:300])
+    if not isinstance(msgs, list):
+        raise Error(500, "screen reader gave no message list")
+    with LOCK:
+        items = ledger.load()
+        found, new, kept = [], [], []
+        for msg in sorted(msgs, key=lambda m: str(m.get("date", ""))):
+            ps = find_promises(msg)
+            label = msg.get("app_label") or payload.get("app_label") or ""
+            app = msg.get("app") or payload.get("app") or ""
+            for p in ps:
+                p["app_label"], p["app"] = label, app
+            kept += ledger.close_kept(items, msg)
+            new += ledger.add(items, ps)
+            found += ps
+        ledger.save(items)
+        res, seen = [], set()
+        for p in found:
+            q = _resolve(items, p)
+            if q["id"] not in seen:
+                seen.add(q["id"])
+                res.append(out(q))
+        new_ids = {p["id"] for p in new}
+        body = {"found": res, "new": len(new), "already_had": len([r for r in res if r["id"] not in new_ids]),
+                "kept": [out(p) for p in kept]}
+        if config.load().get("box") and (new or kept):
+            try:
+                box.sync(items, new)
+            except Exception as e:  # Box being down never loses the capture: it is already saved on the Sprite
+                body["box_error"] = str(e)[:200]
+                print("box sync failed:", e, file=sys.stderr, flush=True)
+    return body
+
+
+def listing(today=None):
+    today = today or dt.date.today()
+    since = (today - dt.timedelta(days=KEPT_DAYS)).isoformat()
+    items = ledger.load()
+    keep = [p for p in items if p["status"] == "open"
+            or (p["status"] in ("kept", "done") and (p.get("closed") or "") >= since)]
+    return {"promises": [out(p) for p in keep], "today": today.isoformat()}
+
+
+def set_status(pid, body):
+    status = body.get("status")
+    if status not in ("done", "dropped", "open"):
+        raise Error(400, 'status must be "done", "dropped" or "open"')
+    with LOCK:
+        items = ledger.load()
+        p = ledger.set_status(items, pid, status)
+        if not p:
+            raise Error(404, f"no promise has id {pid}")
+        ledger.save(items)
+    return {"ok": True, "promise": out(p)}
+
+
+def snooze(pid, body):
+    to = body.get("to")
+    if to not in ("tomorrow", "monday"):
+        raise Error(400, 'to must be "tomorrow" or "monday"')
+    with LOCK:
+        items = ledger.load()
+        p = ledger.snooze(items, pid, to)
+        if not p:
+            raise Error(404, f"no promise has id {pid}")
+        ledger.save(items)
+    return {"ok": True, "promise": out(p)}
+
+
+def _read_json(h):
+    try:
+        n = int(h.headers.get("Content-Length") or 0)
+    except ValueError:
+        raise Error(400, "bad Content-Length")
+    if n > MAX_BODY:
+        if n <= _DRAIN_LIMIT:
+            left = n
+            while left > 0:
+                chunk = h.rfile.read(min(65536, left))
+                if not chunk:
+                    break
+                left -= len(chunk)
+        h.close_connection = True
+        raise Error(413, f"body is over {MAX_BODY // (1024 * 1024)} MB")
+    raw = h.rfile.read(n) if n else b""
+    try:
+        body = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        raise Error(400, "body is not valid JSON")
+    if not isinstance(body, dict):
+        raise Error(400, "body must be a JSON object")
+    return body
+
+
+def handle(h, method):
+    """Answer one /api/* request on the web handler h."""
+    path = urllib.parse.urlparse(h.path).path.rstrip("/")
+    try:
+        check_auth(h.headers.get("Authorization"))
+        parts = [urllib.parse.unquote(x) for x in path.split("/")[2:]]  # "/api/promises/x/status" -> [promises, x, status]
+        if method == "GET" and parts == ["promises"]:
+            return send(h, 200, listing())
+        if method == "POST" and parts in (["capture"], ["text"]):
+            body = _read_json(h)
+            if parts == ["text"]:
+                if not isinstance(body.get("text"), str) or not body["text"].strip():
+                    raise Error(400, "text is missing")
+                body = {k: body.get(k) for k in ("app", "app_label", "text", "shared_at")}
+            elif not isinstance(body.get("blocks"), list):
+                raise Error(400, "blocks must be a list")
+            return send(h, 200, run(body))
+        if method == "POST" and len(parts) == 3 and parts[0] == "promises" and parts[2] in ("status", "snooze"):
+            body = _read_json(h)
+            fn = set_status if parts[2] == "status" else snooze
+            return send(h, 200, fn(parts[1], body))
+        raise Error(404, "no such API route")
+    except Error as e:
+        send(h, e.code, {"error": e.message})
+    except Exception as e:  # the app always gets JSON back
+        print("api error:", repr(e), file=sys.stderr, flush=True)
+        send(h, 500, {"error": "server error"})
+
+
+def send(h, code, obj):
+    data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+    h.send_response(code)
+    h.send_header("Content-Type", "application/json; charset=utf-8")
+    h.send_header("Content-Length", str(len(data)))
+    h.send_header("Cache-Control", "no-store")
+    if code == 401:
+        h.send_header("WWW-Authenticate", 'Bearer realm="promise-keeper"')
+    if getattr(h, "close_connection", False):
+        h.send_header("Connection", "close")
+    h.end_headers()
+    h.wfile.write(data)
