@@ -27,7 +27,7 @@ def messages(since):
                     "id": f"gh{c.get('id')}",
                     "source": "github",
                     "from": author,
-                    "to": issue.get("user", {}).get("login", "") if mine else me,
+                    "to": _audience(issue, repo, num, me) if mine else me,
                     "date": c.get("created_at", "")[:10],
                     "subject": f"{repo}#{num} {issue.get('title', '')}",
                     "text": c.get("body", ""),
@@ -35,3 +35,11 @@ def messages(since):
                     "mine": mine,
                 })
     return out
+
+
+def _audience(issue, repo, num, me):
+    """Who a promise in a comment is made to: the issue's author, or everyone there when it is my own issue."""
+    author = (issue.get("user") or {}).get("login", "")
+    if author and author != me:
+        return author
+    return f"everyone on {repo.split('/')[-1]}#{num}"
