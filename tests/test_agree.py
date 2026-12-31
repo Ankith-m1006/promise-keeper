@@ -83,6 +83,24 @@ class SaidYes(unittest.TestCase):
         self.assertEqual(found(old), [], "that meeting is long gone")
 
 
+class SharedScreenshot(unittest.TestCase):
+    ROWS = [("them", "Tomorrow 2 p.m. we have a meeting. Do you join?"), ("me", "Yes")]
+
+    def got(self, **extra):
+        p = dict(chat(self.ROWS, app="screenshot"), app_label="Screenshot", **extra)
+        return [x for _, x in agree.find(messages(p), dt.date(2026, 12, 31))]
+
+    def test_bubbles_without_an_app_name(self):
+        self.assertEqual([(x["direction"], x["person"], x["due_time"]) for x in self.got(looks_like_chat=True)],
+                         [("mine", "Rahul", "14:00")])
+        for extra in ({}, {"looks_like_chat": False}, {"looks_like_chat": "yes"}):
+            self.assertEqual(self.got(**extra), [], "a page that is not a chat stays a page")
+
+    def test_a_named_app_is_never_overruled(self):
+        p = dict(chat(self.ROWS, app="com.google.android.keep"), looks_like_chat=True)
+        self.assertEqual(agree.find(messages(p), dt.date(2026, 12, 31)), [])
+
+
 class Pipeline(unittest.TestCase):
     def run_it(self, store, rows, **kw):
         from pk import api

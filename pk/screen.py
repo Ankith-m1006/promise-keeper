@@ -86,7 +86,9 @@ def _from_screen(p):
     date = _date(p.get("captured_at"))
     lines = [ln for ln in lines if STATUS_BAR * h <= ln["cy"] <= NAV_BAR * h]
     lines = _cut_keyboard(lines, h)
-    if app in CHAT_APPS:
+    # a shared screenshot has no app name; the phone says when it saw bubbles on both sides
+    unnamed = app in ("", "unknown", "screenshot")
+    if app in CHAT_APPS or (unnamed and p.get("looks_like_chat") is True):
         return _chat(lines, app, label, w, h, date)
     if app in MAIL_APPS:
         return _mail(lines, app, label, w, h, date)
