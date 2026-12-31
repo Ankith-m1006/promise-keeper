@@ -483,6 +483,12 @@ class H(BaseHTTPRequestHandler):
             agent.scan()
         self._send("", 303, {"Location": "/"})
 
+    def do_DELETE(self):
+        if self._api():  # DELETE /api/me: a phone removes its own account
+            from . import api
+            return api.handle(self, "DELETE")
+        self.send_error(501, "Unsupported method ('DELETE')")
+
     def _ics(self, pid):
         """GET /ics?id=<id>: one promise as a calendar file. GET /ics: every open promise with a date."""
         from . import ical

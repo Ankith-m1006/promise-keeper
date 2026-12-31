@@ -1,5 +1,5 @@
 """python3 -m pk scan | morning | recap [--send] | notify-test | serve [port] | ask "what did I promise Ravi?" | on <app> | off <app>
-              | ics [id] | snooze <id> tomorrow|monday | app-token [--show]"""
+              | ics [id] | snooze <id> tomorrow|monday | app-token [--show] | users [--delete <id>]"""
 import sys
 
 from . import agent, config, ledger, remind
@@ -84,6 +84,25 @@ def main(argv):
         print("Put this in the Android app. It is shown once (python3 -m pk app-token --show prints it again).")
         if os.environ.get("PK_APP_TOKEN"):
             print("Note: PK_APP_TOKEN is set in the environment and wins over this one.")
+    elif cmd == "users":
+        from . import users
+        args = argv[2:]
+        if args[:1] == ["--delete"]:
+            if len(args) < 2:
+                print("usage: python3 -m pk users --delete <id>")
+                return 1
+            try:
+                gone = users.delete(args[1])
+            except ValueError as e:
+                print(e)
+                return 1
+            print(f"deleted {args[1]}" if gone else f"no user has id {args[1]}")
+            return 0 if gone else 1
+        rows = users.listing()
+        for u, n in rows:
+            print(f"{u['id']}  created {u.get('created')}  last seen {u.get('last_seen')}  {n} promise(s)"
+                  f"  {u.get('device') or ''} {u.get('app_version') or ''}".rstrip())
+        print(f"{len(rows)} user(s).")
     elif cmd == "serve":
         from . import web
         web.serve(int(argv[2]) if len(argv) > 2 else 8080)

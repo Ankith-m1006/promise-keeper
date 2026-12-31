@@ -1,5 +1,7 @@
 """The JSON API for the Android app: it sends what is on the phone screen (or text shared to it) and gets the
-promises back. Every /api/* route needs "Authorization: Bearer <app token>" (python3 -m pk app-token)."""
+promises back. POST /api/register (no auth) gives each app install its own token and its own private ledger; every
+other /api/* route needs "Authorization: Bearer <token>". The owner's token (python3 -m pk app-token) acts on the owner's
+ledger with Box and GitHub; a registered phone's token acts only on that phone's own ledger (see pk/users.py)."""
 import datetime as dt
 import hmac
 import importlib
@@ -10,13 +12,13 @@ import sys
 import threading
 import urllib.parse
 
-from . import box, config, ledger
+from . import box, config, ledger, users
 from .extract import find_promises
 
 MAX_BODY = 2 * 1024 * 1024
 _DRAIN_LIMIT = 16 * 1024 * 1024  # an oversized body up to this is read and thrown away so the 413 reaches the app
 KEPT_DAYS = 30
-LOCK = threading.Lock()  # the server is threaded: one ledger load-change-save at a time
+LOCK = threading.Lock()  # the server is threaded: one ledger load-change-save at a time (any caller's)
 FIELDS = ("id", "direction", "person", "who", "what", "quote", "due", "due_words", "status", "source", "subject",
           "link", "sent", "app_label", "closed")
 
@@ -33,14 +35,52 @@ def app_token():
 
 
 def check_auth(header):
+    """The caller's Store: the owner's (owner token) or a registered phone's own (token found by its sha256)."""
     want = app_token()
-    if not want:
-        raise Error(401, "no app token is set on the Sprite: run python3 -m pk app-token")
     m = re.match(r"^Bearer\s+(\S+)\s*$", header or "")
     if not m:
+        if not want:
+            raise Error(401, "no app token is set on the Sprite: run python3 -m pk app-token, or register the app")
         raise Error(401, "missing Authorization: Bearer <token>")
-    if not hmac.compare_digest(m.group(1).encode(), want.encode()):
-        raise Error(401, "wrong token")
+    given = m.group(1)
+    if want and hmac.compare_digest(given.encode(), want.encode()):
+        return users.owner_store()
+    user = users.lookup(given)
+    if user:
+        return users.store_for(user)
+    raise Error(401, "wrong token")
+
+
+def client_ip(h):
+    fwd = (h.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+    return fwd or h.client_address[0]
+
+
+def register(h):
+    body = _read_json(h, allow_empty=True)
+    cfg = config.load()  # the server's own limits; the new user never reads or writes this file
+    try:
+        token, user = users.register(client_ip(h), body.get("device"), body.get("app_version"),
+                                     max_users=int(cfg.get("max_users") or users.MAX_USERS),
+                                     per_hour=int(cfg.get("register_per_hour") or users.REGISTER_PER_HOUR))
+    except users.Limit as e:
+        raise Error(e.code, e.message)
+    return send(h, 201, {"token": token, "user": user["id"]})
+
+
+def me(store):
+    items = store.load()
+    if store.owner:
+        return {"user": "owner", "created": None, "promises": len(items), "owner": True}
+    return {"user": store.user["id"], "created": store.user.get("created"), "promises": len(items), "owner": False}
+
+
+def delete_me(store):
+    if store.owner:
+        raise Error(403, "the owner's account can't be deleted from the app")
+    with LOCK:
+        users.delete(store.user["id"])
+    return {"deleted": True}
 
 
 def out(p):
@@ -72,8 +112,8 @@ def _resolve(items, p):
     return p
 
 
-def run(payload):
-    """screen.messages -> find_promises -> close_kept -> add, per message; then save and copy to Box."""
+def run(payload, store):
+    """screen.messages -> find_promises -> close_kept -> add, per message; then save and (owner only) copy to Box."""
     try:
         msgs = _screen().messages(payload)
     except Error:
@@ -83,7 +123,7 @@ def run(payload):
     if not isinstance(msgs, list):
         raise Error(500, "screen reader gave no message list")
     with LOCK:
-        items = ledger.load()
+        items = store.load()
         found, new, kept = [], [], []
         for msg in sorted(msgs, key=lambda m: str(m.get("date", ""))):
             ps = find_promises(msg)
@@ -94,7 +134,7 @@ def run(payload):
             kept += ledger.close_kept(items, msg)
             new += ledger.add(items, ps)
             found += ps
-        ledger.save(items)
+        store.save(items)
         res, seen = [], set()
         for p in found:
             q = _resolve(items, p)
@@ -104,7 +144,7 @@ def run(payload):
         new_ids = {p["id"] for p in new}
         body = {"found": res, "new": len(new), "already_had": len([r for r in res if r["id"] not in new_ids]),
                 "kept": [out(p) for p in kept]}
-        if config.load().get("box") and (new or kept):
+        if store.owner and config.load().get("box") and (new or kept):  # Box is the owner's, never a phone user's
             try:
                 box.sync(items, new)
             except Exception as e:  # Box being down never loses the capture: it is already saved on the Sprite
@@ -113,42 +153,42 @@ def run(payload):
     return body
 
 
-def listing(today=None):
+def listing(store, today=None):
     today = today or dt.date.today()
     since = (today - dt.timedelta(days=KEPT_DAYS)).isoformat()
-    items = ledger.load()
+    items = store.load()
     keep = [p for p in items if p["status"] == "open"
             or (p["status"] in ("kept", "done") and (p.get("closed") or "") >= since)]
     return {"promises": [out(p) for p in keep], "today": today.isoformat()}
 
 
-def set_status(pid, body):
+def set_status(store, pid, body):
     status = body.get("status")
     if status not in ("done", "dropped", "open"):
         raise Error(400, 'status must be "done", "dropped" or "open"')
     with LOCK:
-        items = ledger.load()
+        items = store.load()
         p = ledger.set_status(items, pid, status)
         if not p:
             raise Error(404, f"no promise has id {pid}")
-        ledger.save(items)
+        store.save(items)
     return {"ok": True, "promise": out(p)}
 
 
-def snooze(pid, body):
+def snooze(store, pid, body):
     to = body.get("to")
     if to not in ("tomorrow", "monday"):
         raise Error(400, 'to must be "tomorrow" or "monday"')
     with LOCK:
-        items = ledger.load()
+        items = store.load()
         p = ledger.snooze(items, pid, to)
         if not p:
             raise Error(404, f"no promise has id {pid}")
-        ledger.save(items)
+        store.save(items)
     return {"ok": True, "promise": out(p)}
 
 
-def _read_json(h):
+def _read_json(h, allow_empty=False):
     try:
         n = int(h.headers.get("Content-Length") or 0)
     except ValueError:
@@ -164,6 +204,8 @@ def _read_json(h):
         h.close_connection = True
         raise Error(413, f"body is over {MAX_BODY // (1024 * 1024)} MB")
     raw = h.rfile.read(n) if n else b""
+    if allow_empty and not raw.strip():
+        return {}
     try:
         body = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
@@ -177,10 +219,14 @@ def handle(h, method):
     """Answer one /api/* request on the web handler h."""
     path = urllib.parse.urlparse(h.path).path.rstrip("/")
     try:
-        check_auth(h.headers.get("Authorization"))
         parts = [urllib.parse.unquote(x) for x in path.split("/")[2:]]  # "/api/promises/x/status" -> [promises, x, status]
+        if method == "POST" and parts == ["register"]:
+            return register(h)
+        store = check_auth(h.headers.get("Authorization"))
+        if parts == ["me"] and method in ("GET", "DELETE"):
+            return send(h, 200, me(store) if method == "GET" else delete_me(store))
         if method == "GET" and parts == ["promises"]:
-            return send(h, 200, listing())
+            return send(h, 200, listing(store))
         if method == "POST" and parts in (["capture"], ["text"]):
             body = _read_json(h)
             if parts == ["text"]:
@@ -189,14 +235,16 @@ def handle(h, method):
                 body = {k: body.get(k) for k in ("app", "app_label", "text", "shared_at")}
             elif not isinstance(body.get("blocks"), list):
                 raise Error(400, "blocks must be a list")
-            return send(h, 200, run(body))
+            return send(h, 200, run(body, store))
         if method == "POST" and len(parts) == 3 and parts[0] == "promises" and parts[2] in ("status", "snooze"):
             body = _read_json(h)
             fn = set_status if parts[2] == "status" else snooze
-            return send(h, 200, fn(parts[1], body))
+            return send(h, 200, fn(store, parts[1], body))
         raise Error(404, "no such API route")
     except Error as e:
         send(h, e.code, {"error": e.message})
+    except users.Gone:  # the account was deleted while this request was on its way
+        send(h, 401, {"error": "wrong token"})
     except Exception as e:  # the app always gets JSON back
         print("api error:", repr(e), file=sys.stderr, flush=True)
         send(h, 500, {"error": "server error"})

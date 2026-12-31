@@ -10,24 +10,26 @@ STOP = {"what", "did", "i", "promise", "promised", "to", "the", "a", "an", "do",
         "anything", "any", "there", "open", "promises", "tell", "show", "list"}
 
 
-def path(name):
-    os.makedirs(HOME, exist_ok=True)
-    return os.path.join(HOME, name)
+def path(name, home=None):
+    """A file in home: the owner's PK_HOME by default, or a phone user's own folder (pk.users.Store passes it)."""
+    home = home or HOME
+    os.makedirs(home, exist_ok=True)
+    return os.path.join(home, name)
 
 
-def load():
-    try:
-        with open(path("promises.json")) as f:
+def load(home=None):
+    try:  # reading never creates the folder
+        with open(os.path.join(home or HOME, "promises.json")) as f:
             return json.load(f)
     except (OSError, ValueError):
         return []
 
 
-def save(items):
-    tmp = path("promises.json.tmp")
+def save(items, home=None):
+    tmp = path("promises.json.tmp", home)
     with open(tmp, "w") as f:
         json.dump(items, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, path("promises.json"))
+    os.replace(tmp, path("promises.json", home))
 
 
 def add(items, new):
