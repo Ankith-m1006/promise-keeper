@@ -65,9 +65,13 @@ def load():
     try:
         with open(_file()) as f:
             data = json.load(f)
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    except FileNotFoundError:
+        return {}  # nobody has registered yet
+    # anything else (damaged or unreadable file) must stop here: carrying on as "empty" would let the next
+    # registration overwrite every account
+    if not isinstance(data, dict):
+        raise ValueError("users.json is damaged")
+    return data
 
 
 def _save(data):

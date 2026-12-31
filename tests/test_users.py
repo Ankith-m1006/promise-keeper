@@ -276,5 +276,18 @@ class Users(unittest.TestCase):
         self.assertTrue(re.match(r"^u_[0-9a-f]{12}$", uid2))
 
 
-if __name__ == "__main__":
-    unittest.main()
+
+class DamagedRegistryTest(unittest.TestCase):
+    def test_damaged_file_is_never_overwritten(self):
+        import tempfile
+        from unittest import mock
+        from pk import ledger, users
+        with tempfile.TemporaryDirectory() as home, mock.patch.object(ledger, "HOME", home):
+            path = os.path.join(home, "users.json")
+            with open(path, "w") as f:
+                f.write('{"half": ')
+            with self.assertRaises(ValueError):
+                users.register("198.51.100.7")
+            with open(path) as f:
+                self.assertEqual(f.read(), '{"half": ')
+
