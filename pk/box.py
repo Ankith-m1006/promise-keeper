@@ -1,7 +1,6 @@
 """Box holds the ledger: a 'Promise Keeper' folder with promises.json (the whole ledger) and one small note per
 promise (the exact words and where they were said), so the proof lives in your own Box, not on the Sprite."""
 import json
-import os
 import uuid
 
 from . import gateway
@@ -37,9 +36,8 @@ def upload(name, data, existing=None):
     body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"attributes\"\r\n\r\n{json.dumps(attrs)}\r\n"
             f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\n"
             f"Content-Type: application/octet-stream\r\n\r\n").encode() + data + f"\r\n--{boundary}--\r\n".encode()
-    path = f"/api/2.0/files/{files[name]}/content" if name in files else "/api/2.0/files/content"
-    # Box uploads go to upload.box.com; the exact gateway path is checked on the Sprite (PK_BOX_UPLOAD_PREFIX).
-    path = os.environ.get("PK_BOX_UPLOAD_PREFIX", "") + path
+    # The Sprites gateway forwards /upload/... to upload.box.com (attributes must come before the file).
+    path = f"/upload/files/{files[name]}/content" if name in files else "/upload/files/content"
     return gateway.request("box", "POST", path, body, headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
 
 

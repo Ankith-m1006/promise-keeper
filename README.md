@@ -1,6 +1,6 @@
 # Promise Keeper
 
-A personal agent on a Fly.io Sprite that catches the promises you make, and the ones made to you, in the apps you switch on. It keeps them on the Sprite (and in your Box, if you connect it) and reminds you on the day, with the message that keeps the promise already drafted.
+A personal agent on a Fly.io Sprite that catches the promises you make, and the ones made to you, in the apps you switch on. It keeps them on the Sprite and in your own Box (a "Promise Keeper" folder with one proof note per promise), through the **Sprites Box connector** and reminds you on the day, with the message that keeps the promise already drafted.
 
 It reads GitHub through the **Sprites GitHub connector**, so no token ever sits on the Sprite. On its first real run it found that I had told 29 people "We'll open bounties soon" on my repo's bounty issues, and it showed that as one promise made to all 29.
 
