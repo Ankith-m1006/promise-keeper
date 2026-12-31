@@ -129,9 +129,9 @@ class WhatsAppGroup(Base):
         cab = ps["I'll book the cab for Saturday"]
         self.assertEqual((cab["direction"], cab["person"], cab["due_words"]), ("to_me", "Priya", "saturday"))
         hotel = ps["Will share the hotel list tomorrow"]
-        self.assertEqual((hotel["direction"], hotel["person"], hotel["due"]), ("to_me", "Ravi", "2027-01-01"))
+        self.assertEqual((hotel["direction"], hotel["person"], hotel["due"]), ("to_me", "Ravi", "2026-12-31"))
         mine = ps["I'll transfer my share tonight"]
-        self.assertEqual((mine["direction"], mine["person"], mine["due"]), ("mine", "Goa Trip", "2026-12-31"))
+        self.assertEqual((mine["direction"], mine["person"], mine["due"]), ("mine", "Goa Trip", "2026-12-30"))
 
 
 class Telegram(Base):

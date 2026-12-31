@@ -8,7 +8,7 @@ import datetime as dt
 import hashlib
 import re
 
-from .dates import parse_due
+from .dates import parse_due, parse_time
 
 COMMIT = (r"\b(i'?ll|i will|i'?m going to|i am going to|i shall|i promise(?: to)?|we'?ll|we will|we'?re going to|"
           r"i can(?= (?:get|send|have|share|do|work|take|pick|look|fix|help|review|write|add)\b)|"
@@ -113,6 +113,7 @@ def find_promises(msg, me=""):
             "quote": s,
             "due": due.isoformat() if due else None,
             "due_words": words,
+            "due_time": parse_time(s) if due else None,
             "source": msg.get("source"),
             "subject": msg.get("subject", ""),
             "link": msg.get("link", ""),

@@ -36,11 +36,12 @@ def add(items, new):
     """Add new promises; skip ones already there (same id, or same person and same words)."""
     have = {p["id"] for p in items}
     key = {(p["person"].lower(), p["what"].lower()) for p in items}
+    again = _done_with_dates(items)
     same = {(p["direction"], p["what"].lower(), p.get("quote", "").lower()): p for p in items if p["status"] == "open"}
     added = []
     for p in new:
         k = (p["person"].lower(), p["what"].lower())
-        if p["id"] in have or k in key:
+        if p["id"] in have or (k in key and not _new_round(p, again.get(k))):
             continue
         twin = same.get((p["direction"], p["what"].lower(), p.get("quote", "").lower()))
         if twin and p["direction"] == "mine":
@@ -57,6 +58,25 @@ def add(items, new):
         same[(p["direction"], p["what"].lower(), p.get("quote", "").lower())] = p
         added.append(p)
     return added
+
+
+def _done_with_dates(items):
+    """(person, what) -> the due dates it had, for promises that are all closed. "Join the meeting" can come up again."""
+    dates, still_open = {}, set()
+    for p in items:
+        k = (p["person"].lower(), p["what"].lower())
+        dates.setdefault(k, []).append(p.get("due"))
+        if p["status"] == "open":
+            still_open.add(k)
+    return {k: v for k, v in dates.items() if k not in still_open}
+
+
+def _new_round(p, old):
+    """The same words as a closed promise, but for a clearly different day: a new promise, not a repeat."""
+    if not old or not p.get("due") or not all(old):
+        return False
+    day = dt.date.fromisoformat(p["due"])
+    return all(abs((day - dt.date.fromisoformat(d)).days) > 2 for d in old)
 
 
 def set_status(items, pid, status):

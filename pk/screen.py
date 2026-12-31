@@ -13,6 +13,8 @@ import hashlib
 import os
 import re
 
+from .dates import DAYS, MONTHS
+
 CHAT_APPS = {
     "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "org.thoughtcrime.securesms",
     "com.google.android.apps.messaging", "com.instagram.android", "com.Slack", "com.microsoft.teams",
@@ -157,10 +159,13 @@ def _chat(lines, app, label, w, h, date):
     name, group = _chat_name(bar)
 
     # keep the words, remember where the timestamps and separators were: they end a bubble
-    kept, breaks = [], []
+    kept, breaks, days = [], [], []
     for ln in body:
         if _junk(ln["text"]):
             breaks.append(ln["cy"])
+            day = _separator_day(ln["text"], date) if 0.35 * w < ln["cx"] < 0.65 * w else None
+            if day:
+                days.append((ln["cy"], day))
             continue
         text = _strip_time(ln["text"])
         if not text or _junk(text):
@@ -202,10 +207,44 @@ def _chat(lines, app, label, w, h, date):
             continue
         mine = b["side"] == "mine"
         who = sender if (group and sender) else name
-        out.append(_msg(app, label, "screen", date, text, mine,
+        out.append(_msg(app, label, "screen", _day_at(b["lines"][0]["cy"], days, date), text, mine,
                         frm="me" if mine else (who or label), to=(name or label) if mine else "me",
                         subject=f"{label} · {name}" if name else label))
     return out
+
+
+def _separator_day(text, date):
+    """The day a chat separator names: "Yesterday", "Monday", "31 December 2026". None if it isn't a day."""
+    today = dt.date.fromisoformat(date)
+    t = text.strip().lower().rstrip(".")
+    if t == "today":
+        return today
+    if t == "yesterday":
+        return today - dt.timedelta(days=1)
+    if t in DAYS:
+        return today - dt.timedelta(days=(today.weekday() - DAYS.index(t)) % 7 or 7)
+    m = re.search(r"(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3})[a-z]*\.?,?(?:\s+(\d{4}))?$", t)
+    d, mon, y = (m.group(1), m.group(2), m.group(3)) if m else (None, None, None)
+    if not m:
+        m = re.search(r"([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?(?:\s+(\d{4}))?$", t)
+        if m:
+            mon, d, y = m.groups()
+    if not m or mon not in MONTHS:
+        return None
+    try:
+        day = dt.date(int(y or today.year), MONTHS.index(mon) + 1, int(d))
+    except ValueError:
+        return None
+    return day.replace(year=day.year - 1) if not y and day > today else day
+
+
+def _day_at(y, days, date):
+    """The day of a bubble: the nearest separator above it. Above the first separator it is an earlier day."""
+    if not days:
+        return date
+    days = sorted(days)
+    above = [d for cy, d in days if cy <= y]
+    return (above[-1] if above else days[0][1] - dt.timedelta(days=1)).isoformat()
 
 
 def _joins(prev, ln, w, breaks):

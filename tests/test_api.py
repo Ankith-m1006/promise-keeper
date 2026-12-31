@@ -117,7 +117,7 @@ class Api(unittest.TestCase):
         self.assertEqual(body["kept"], [])
         by = {p["direction"]: p for p in body["found"]}
         mine, theirs = by["mine"], by["to_me"]
-        self.assertEqual(set(mine), {"id", "direction", "person", "who", "what", "quote", "due", "due_words", "status",
+        self.assertEqual(set(mine), {"id", "direction", "person", "who", "what", "quote", "due", "due_words", "due_time", "status",
                                      "source", "subject", "link", "sent", "app_label", "closed"})
         self.assertEqual(mine["person"], "Ravi Kumar")
         self.assertEqual(mine["who"], "Ravi Kumar")

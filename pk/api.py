@@ -13,13 +13,14 @@ import threading
 import urllib.parse
 
 from . import box, config, ledger, users
+from . import agree
 from .extract import find_promises
 
 MAX_BODY = 2 * 1024 * 1024
 _DRAIN_LIMIT = 16 * 1024 * 1024  # an oversized body up to this is read and thrown away so the 413 reaches the app
 KEPT_DAYS = 30
 LOCK = threading.Lock()  # the server is threaded: one ledger load-change-save at a time (any caller's)
-FIELDS = ("id", "direction", "person", "who", "what", "quote", "due", "due_words", "status", "source", "subject",
+FIELDS = ("id", "direction", "person", "who", "what", "quote", "due", "due_words", "due_time", "status", "source", "subject",
           "link", "sent", "app_label", "closed")
 
 
@@ -122,11 +123,19 @@ def run(payload, store):
         raise Error(400, f"could not read that: {e}"[:300])
     if not isinstance(msgs, list):
         raise Error(500, "screen reader gave no message list")
+    day = str(payload.get("captured_at") or payload.get("shared_at") or "")[:10]
+    try:
+        today = dt.date.fromisoformat(day)
+    except ValueError:
+        today = dt.date.today()
+    agreed = {id(m): p for m, p in agree.find(msgs, today)}  # "Will you join?" / "Yes"
     with LOCK:
         items = store.load()
         found, new, kept = [], [], []
         for msg in sorted(msgs, key=lambda m: str(m.get("date", ""))):
             ps = find_promises(msg)
+            if id(msg) in agreed:
+                ps = agree.merge(ps, agreed[id(msg)]) if ps else [agreed[id(msg)]]
             label = msg.get("app_label") or payload.get("app_label") or ""
             app = msg.get("app") or payload.get("app") or ""
             for p in ps:

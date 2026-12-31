@@ -16,6 +16,7 @@ It reads GitHub through the **Sprites GitHub connector**, so no token ever sits 
 |---|---|
 | Sources (`pk/sources/`) | One adapter per app, each switched on or off. An app that is off is never opened. |
 | `pk/extract.py` | Finds commitments ("I'll…", "we will…", "leave it with me…"), skips look-alikes ("let me know", "see you", quoted replies), and works out who and what. |
+| `pk/agree.py` | Promises made by saying yes. "Meeting tomorrow at 2 pm, will you join?" then "Yes" becomes **join the meeting**, tomorrow, 2:00 pm. A no, a maybe, or "Can you hear me?" is not a promise. |
 | `pk/dates.py` | Turns "by Friday", "tonight", "next week", "5 Jan", "by the 30th" into a date, counted from when the message was sent. Vague words like "soon" stay as words: it never makes up a date. |
 | `pk/ledger.py` | The ledger on the Sprite. The same words said to many people are kept as one promise listing everyone. |
 | `pk/github_kept.py` | During `scan`, checks each open GitHub promise you made (at most once every 6 hours): a merged PR of yours that says "fixes #N", "closes #N" or links the issue, or the issue closed by you as completed, marks it kept with that link. If in doubt, it stays open. |

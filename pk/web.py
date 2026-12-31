@@ -233,6 +233,7 @@ def card(p, today):
         who = (f"<div class=who><span aria-hidden=true class='avatar incoming'>{initial}</span>"
                f"{html.escape(p['person'])} → you</div>")
     due = p.get("due")
+    at = f", {html.escape(p['due_time'])}" if due and p.get("due_time") else ""
     if p["status"] == "kept":
         state = f"<span class='date kept'>{icon('check', 14)}Kept {html.escape(p.get('closed') or '')}</span>"
         if (p.get("kept_by") or {}).get("link"):
@@ -242,11 +243,11 @@ def card(p, today):
     elif p["status"] == "dropped":
         state = "<span>Dropped</span>"
     elif due and due < today.isoformat():
-        state = f"<span class='date due'>{icon('clock', 14)}Late: was due {html.escape(due)}</span>"
+        state = f"<span class='date due'>{icon('clock', 14)}Late: was due {html.escape(due)}{at}</span>"
     elif due == today.isoformat():
-        state = f"<span class='date due'>{icon('clock', 14)}Due today</span>"
+        state = f"<span class='date due'>{icon('clock', 14)}Due today{at}</span>"
     else:
-        state = f"<span class=date>{icon('calendar', 14)}Due {html.escape(due) if due else 'no date given'}</span>"
+        state = f"<span class=date>{icon('calendar', 14)}Due {html.escape(due) if due else 'no date given'}{at}</span>"
     link = f"<a href='{html.escape(p['link'])}' target=_blank rel=noopener>where it was said</a>" if p.get("link") else ""
     # caught on the phone (a screen capture or a share): the tag names the app it was in, e.g. "WhatsApp"
     tag = p.get("app_label") if p.get("source") in ("screen", "share") and p.get("app_label") else p.get("source")
