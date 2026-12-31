@@ -1,6 +1,8 @@
 """The page on the Sprite's URL: today's promises, the open ones both ways, the app switches, and "ask"."""
 import datetime as dt
 import html
+import http.cookies
+import hmac
 import os
 import urllib.parse
 from pathlib import Path
@@ -391,9 +393,21 @@ def page(query=""):
 class H(BaseHTTPRequestHandler):
     def _ok(self):
         if not TOKEN:
+            # behind Fly's own sign-in this is fine; on a public address, refuse rather than open the page
+            if os.environ.get("PK_PUBLIC") == "1":
+                self.send_response(403)
+                self.end_headers()
+                self.wfile.write(b"Forbidden: set PK_TOKEN")
+                return False
             return True
         q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
-        if q.get("t", [""])[0] == TOKEN or f"pk={TOKEN}" in (self.headers.get("Cookie") or ""):
+        cookie = http.cookies.SimpleCookie()
+        try:
+            cookie.load(self.headers.get("Cookie") or "")
+        except http.cookies.CookieError:
+            pass
+        given = [q.get("t", [""])[0], cookie["pk"].value if "pk" in cookie else ""]
+        if any(g and hmac.compare_digest(g, TOKEN) for g in given):
             return True
         self.send_response(403)
         self.end_headers()
