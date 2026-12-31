@@ -67,9 +67,11 @@ def notify(text, cfg, day=None, force=False, guard="github_inbox_last"):
     for ch in cfg.get("notify", []):
         try:
             if ch == "pushover":
-                gateway.request("pushover", "POST", "/1/messages.json", {"title": "Promise Keeper", "message": text[:1000]})
+                from .tools import pushover
+                pushover.pushover_notify(text[:1000])
             elif ch == "discord":
-                gateway.request("discord", "POST", f"/channels/{cfg['discord_channel']}/messages", {"content": text[:1900]})
+                from .tools import discord
+                discord.discord_post(text[:1900], str(cfg.get("discord_channel") or ""))
             elif ch == "github":
                 if not github_inbox(text, cfg, day or dt.date.today(), force, guard):
                     ch += " (already sent today)"

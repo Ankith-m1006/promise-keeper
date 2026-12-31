@@ -68,6 +68,9 @@ class GithubInbox(unittest.TestCase):
         cfg = config.load()
         del cfg["github_inbox_repo"]
         cfg["notify"] = ["github", "pushover"]
+        cfg["pushover_user"] = "u" * 30
+        gateway.TABLES["pushover"] = {"POST /1/messages.json": {"status": 1, "request": "r1"}}
+        config.save(cfg)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             sent = remind.notify("Today:\n- x", cfg, MON)

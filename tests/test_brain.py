@@ -157,10 +157,17 @@ class Brain(unittest.TestCase):
         brain.chat([{"role": "user", "text": "x"}], [])
 
     def test_the_connector_tells_where_to_set_it_up(self):
-        line = json.dumps({"match": "available", "connector": {"setup_url": "https://fly.io/dashboard/o/new?type=gemini"}})
-        with mock.patch.object(gateway.subprocess, "run", return_value=mock.Mock(stdout=line)) as run:
-            for _ in range(3):
+        """One list answers for every app, and it is asked once."""
+        gateway._BASES.clear()
+        listed = json.dumps({"connections": [{"provider": "github", "gateway_base_url": "http://gw/github/"}],
+                             "available": [{"provider": "gemini", "setup_url": "https://fly.io/dashboard/o/new?type=gemini"},
+                                           {"provider": "groq", "setup_url": "https://evil.example/x"}]})
+        with mock.patch.dict(gateway._LIST, {"at": None, "up": {}}), \
+                mock.patch.object(gateway.subprocess, "run", return_value=mock.Mock(stdout=listed)) as run:
+            self.assertEqual(gateway.base("github"), "http://gw/github")
+            for p in ("gemini", "groq", "slack"):
                 with self.assertRaises(gateway.NotConnected):
-                    gateway.base("gemini")
-        self.assertEqual(run.call_count, 1)  # "not connected" is remembered for a minute
+                    gateway.base(p)
+            self.assertEqual(run.call_count, 1)
         self.assertEqual(brain.NoBrain().link, "https://fly.io/dashboard/o/new?type=gemini")
+        self.assertNotIn("evil", gateway.setup_url("groq"))

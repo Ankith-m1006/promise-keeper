@@ -3,6 +3,7 @@ the gateway adds the credential. Off a Sprite (PK_FAKE=1) calls go to fixtures/ 
 import json
 import os
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -12,6 +13,8 @@ FAKE = os.environ.get("PK_FAKE") == "1"
 _BASES = {}
 _DOWN = {}  # provider -> (when we last looked, why it is not connected)
 SETUP = {}  # provider -> the page where the owner connects it
+_LIST = {"at": None, "up": {}}
+_LIST_LOCK = threading.Lock()
 LOOK_AGAIN = 60  # seconds before asking again about a connector that was not connected
 
 
@@ -55,26 +58,38 @@ def setup_url(provider):
     return SETUP.get(provider) or "https://fly.io/dashboard"
 
 
-def _find(provider):
-    try:
-        out = subprocess.run(["sprite-env", "connectors", "find", provider], capture_output=True, text=True,
-                             timeout=20).stdout
-    except (OSError, subprocess.TimeoutExpired):
-        raise NotConnected(f"{provider}: not on a Sprite (no sprite-env)")
-    for line in out.splitlines() or [out]:
+def _connections():
+    """One "connectors list", kept for LOOK_AGAIN seconds: {provider: gateway url} for what is connected. It answers for
+    every app at once, where a "find" for each app took one slow command per app."""
+    with _LIST_LOCK:
+        if _LIST["at"] is not None and time.monotonic() - _LIST["at"] < LOOK_AGAIN:
+            return _LIST["up"]
         try:
-            d = json.loads(line)
-        except ValueError:
-            continue
-        if not isinstance(d, dict):
-            continue
-        link = str((d.get("connector") or {}).get("setup_url") or "")
-        if link.startswith("https://fly.io/"):
-            SETUP[provider] = link
-        if d.get("match") == "connected" and d.get("connector", {}).get("gateway_base_url"):
-            _BASES[provider] = d["connector"]["gateway_base_url"].rstrip("/")
-            return _BASES[provider]
-    raise NotConnected(f"{provider}: no connected connector ({out.strip()[:200]})")
+            out = subprocess.run(["sprite-env", "connectors", "list"], capture_output=True, text=True, timeout=30).stdout
+            d = json.loads(out)
+            rows, more = d.get("connections") or [], d.get("available") or []
+        except (OSError, subprocess.TimeoutExpired):
+            raise NotConnected("not on a Sprite (no sprite-env)")
+        except (ValueError, AttributeError):
+            raise NotConnected("the list of connectors could not be read")
+        for c in more:
+            link = str(c.get("setup_url") or "")
+            if link.startswith("https://fly.io/"):
+                SETUP[c.get("provider")] = link
+        up = {}
+        for c in rows:
+            if c.get("provider") and c.get("gateway_base_url"):
+                up.setdefault(c["provider"], c["gateway_base_url"].rstrip("/"))
+        _LIST.update(at=time.monotonic(), up=up)
+        return up
+
+
+def _find(provider):
+    up = _connections()
+    if provider not in up:
+        raise NotConnected(f"{provider}: not connected")
+    _BASES[provider] = up[provider]
+    return up[provider]
 
 
 def request(provider, method, path, body=None, headers=None, raw=False, query=None):
