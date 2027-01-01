@@ -20,6 +20,7 @@ import uuid
 from . import config, gateway, ledger, tools
 
 GEMINI_MODEL = "gemini-3.8-flash"  # stable, takes tools, and on Google's free tier (Gemini API docs, Dec 2026)
+GEMINI_BACKUP = "gemini-3.5-flash-lite"  # takes the last try when the default is busy; a model the owner chose is never swapped
 # provider: (path after the host, default model, extra fields this provider needs)
 OPENAI_LIKE = {
     "mistral": ("/v1/chat/completions", "mistral-large-latest", {}),
@@ -115,8 +116,10 @@ def chat(messages, tools, budget=None):
     provider = choose()
     budget = budget or Budget()
     if provider == "gemini":
-        path, body = _gemini_request(messages, tools, model_for(provider))
-        out = _gemini_reply(_post(provider, path, body, budget))
+        model = model_for(provider)
+        path, body = _gemini_request(messages, tools, model)
+        backup = path.replace(model, GEMINI_BACKUP) if model == GEMINI_MODEL else None
+        out = _gemini_reply(_post(provider, path, body, budget, backup))
     else:
         path, body = _openai_request(provider, messages, tools, model_for(provider))
         out = _openai_reply(provider, _post(provider, path, body, budget))
@@ -125,12 +128,12 @@ def chat(messages, tools, budget=None):
     return out
 
 
-def _post(provider, path, body, budget):
+def _post(provider, path, body, budget, backup=None):
     why = ""
     for i in range(len(WAITS) + 1):
         budget.spend()
         try:
-            return gateway.request(provider, "POST", path, body)
+            return gateway.request(provider, "POST", backup if backup and i == len(WAITS) else path, body)
         except gateway.HTTPError as e:
             if e.code not in RETRY:
                 raise BrainError(f"{provider} refused the request: {str(e)[:300]}")

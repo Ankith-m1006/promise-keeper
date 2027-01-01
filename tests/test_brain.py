@@ -125,16 +125,30 @@ class Brain(unittest.TestCase):
             if codes:
                 raise gateway.HTTPError(codes.pop(0), "busy")
             return {"candidates": [{"content": {"parts": [{"text": "ok"}]}}]}
+        backup = GEMINI.replace(brain.GEMINI_MODEL, brain.GEMINI_BACKUP)
         self.on("gemini", GEMINI, flaky)
+        gateway.TABLES["gemini"][backup] = flaky
         budget = brain.Budget()
         self.assertEqual(brain.chat([{"role": "user", "text": "x"}], [], budget)["text"], "ok")
         self.assertEqual((self.waits, budget.left), ([1, 3], brain.PER_RUN - 3))
+        self.assertEqual([f"{m} {p}" for _, m, p, _ in gateway.SENT], [GEMINI, GEMINI, backup])
         for code, tries, says in ((429, 3, "rate limit"), (500, 3, "trouble"), (400, 1, "refused")):
             gateway.SENT.clear()
             codes[:] = [code] * 5
             with self.assertRaisesRegex(brain.BrainError, says):
                 brain.chat([{"role": "user", "text": "x"}], [])
             self.assertEqual(len(gateway.SENT), tries)
+
+    def test_a_model_the_owner_chose_is_never_swapped(self):
+        self.set(brain_model="gemini-3.6-flash")
+        chosen = GEMINI.replace(brain.GEMINI_MODEL, "gemini-3.6-flash")
+
+        def busy(body):
+            raise gateway.HTTPError(503, "busy")
+        self.on("gemini", chosen, busy)
+        with self.assertRaisesRegex(brain.BrainError, "trouble"):
+            brain.chat([{"role": "user", "text": "x"}], [])
+        self.assertEqual([f"{m} {p}" for _, m, p, _ in gateway.SENT], [chosen] * 3)
 
     def test_blocked_or_empty_reply_is_said_plainly(self):
         self.on("gemini", GEMINI, {"promptFeedback": {"blockReason": "SAFETY"}})
