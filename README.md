@@ -17,8 +17,23 @@ Every app is reached through the **Sprites connector gateway**, so no key or tok
 ### What is real today
 
 - From before the agent, and used live: catching promises from GitHub through the Sprites GitHub connector. On its first real run it found that I had told 29 people "We'll open bounties soon" on my repo's bounty issues, and it showed that as one promise made to all 29.
-- **Not tried live yet:** the agent itself. It is tested from start to finish with a scripted model and fake connectors. No AI model was connected when this was written, so no real model has driven it. The new GitHub actions (comment, open, close) and the new Box ones (search, read, save, share) have not been run against the real apps.
-- Any other connector in the Connectors list is untested live until you connect it. An app that is not connected is never offered to the model.
+- The agent, live on the Sprite with Gemini since 1 January 2027. It answered "What do I owe people this week?" from the real list, read a real GitHub issue, and prepared a comment that [was posted](https://github.com/Ankith-m1006/promise-keeper/issues/2#issuecomment-8275640502) only after I pressed Approve. From one request it also prepared a Box file and a GitHub issue and added a promise to the list, in about 5 seconds.
+- The morning list, posted by itself at 08:00 on 1 January in [issue #1](https://github.com/Ankith-m1006/promise-keeper/issues/1).
+- **Built, but not tried live yet:** every connector other than GitHub, Box and Gemini. They are tested with stand-ins for the real apps. An app that is not connected is never offered to the model.
+
+### Apps it can use
+
+Connect your own account on Fly.io and the agent can use it:
+
+- **Messages:** Gmail (through Composio), Slack, Discord, AgentMail, Resend, Postmark, Nightmail, Pushover
+- **Work:** GitHub, GitLab, Linear, Asana, Notion, Airtable
+- **Files and time:** Box, Google Calendar (through Composio), Calendly
+- **Looking things up:** Exa, Tavily, Linkup, Firecrawl, Tomorrow.io
+- **Voice and memory:** Deepgram, Pinecone
+
+### The Android app
+
+[Promise Keeper for Android](https://github.com/Ankith-m1006/promise-keeper-android) puts a small bubble over any chat. Tap it and the promises on that screen are caught and come back as reminders on the phone. Each phone has its own private list; approving the agent's actions happens on the web page.
 
 ### Turn the agent on
 
@@ -40,7 +55,7 @@ What the agent reads for a task (a promise, an issue, a file) is sent to the mod
 | Part | What it does |
 |---|---|
 | `pk/act.py` | The agent: one task at a time, the tools it may run, the list of prepared actions, approve / edit / dismiss, the daily run and the activity log. |
-| `pk/brain.py` | The model behind it. Gemini by default (`gemini-3.8-flash`), or any connected provider that speaks OpenAI's chat completions. At most 12 calls per task and 200 a day. |
+| `pk/brain.py` | The model behind it. Gemini by default (`gemini-3.8-flash`, with `gemini-3.5-flash-lite` for the last try when it is busy), or any connected provider that speaks OpenAI's chat completions. At most 12 calls per task and 200 a day. |
 | `pk/tools/` | What the agent can do, one file per connector. Each tool is `read`, `own` (your promise list) or `write` (needs your OK). |
 | `pk/connectors.py` | Which connectors are connected, what each one lets the agent do, and where to connect it. |
 | Sources (`pk/sources/`) | One adapter per app, each switched on or off. An app that is off is never opened. |
